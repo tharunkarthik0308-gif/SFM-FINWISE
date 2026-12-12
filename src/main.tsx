@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./app/App";
 import { AuthProvider } from "./store/AuthContext";
 import { FinanceProvider } from "./store/FinanceContext";
+import { ThemeProvider } from "./store/ThemeContext";
 import "./styles/global.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -11,7 +12,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <AuthProvider>
         <FinanceProvider>
-          <App />
+          <ThemeProvider>
+            <App />
+          </ThemeProvider>
         </FinanceProvider>
       </AuthProvider>
     </BrowserRouter>
