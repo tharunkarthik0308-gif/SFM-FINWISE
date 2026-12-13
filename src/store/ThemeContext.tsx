@@ -11,7 +11,6 @@ import {
 import {
   DEFAULT_THEME_ID,
   getThemeDefinition,
-  isThemeId,
   resolveThemeId,
   THEMES,
   type ThemeDefinition,
@@ -95,9 +94,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const serverAppearance = preferences?.appearance;
   useEffect(() => {
     if (!isAuthenticated || serverAppearance == null) return;
-    const serverTheme = isThemeId(serverAppearance)
-      ? resolveThemeId(serverAppearance)
-      : DEFAULT_THEME_ID;
+    const serverTheme = resolveThemeId(serverAppearance);
     setAppliedThemeId((prev) => {
       if (prev !== serverTheme) {
         setPreviewThemeId(null);

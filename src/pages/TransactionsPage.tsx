@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   ArrowDownLeft,
@@ -8,12 +8,13 @@ import {
   Layers,
   Pencil,
   Plus,
+  Receipt,
   Search,
   SlidersHorizontal,
   Sparkles,
   Trash2
 } from "lucide-react";
-import { Modal, PageHeading } from "../components/CyberUI";
+import { EmptyStateCard, Modal, PageHeading } from "../components/CyberUI";
 import { extractApiError } from "../services/apiClient";
 import { transactionApi } from "../services/financeApi";
 import { useFinance } from "../store/FinanceContext";
@@ -27,6 +28,18 @@ import type {
 } from "../types";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, iconFor } from "../utils/categories";
 import { money, shortDate } from "../utils/format";
+
+function formatDateGroupLabel(dateStr: string): string {
+  if (!dateStr) return "Recent";
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const yesterdayStr = yesterday.toISOString().slice(0, 10);
+  if (dateStr === todayStr) return "Today";
+  if (dateStr === yesterdayStr) return "Yesterday";
+  return shortDate(dateStr);
+}
 
 export function TransactionsPage() {
   const { addTransaction, updateTransaction, deleteTransaction, currency } = useFinance();
@@ -212,6 +225,21 @@ export function TransactionsPage() {
   const rows = pagedData?.content ?? [];
   const totalElements = pagedData?.totalElements ?? 0;
   const totalPages = Math.max(pagedData?.totalPages ?? 1, 1);
+  const activeFilterCount = [categoryFilter, startDateFilter, endDateFilter].filter(Boolean).length;
+
+  const groupedRows = useMemo(() => {
+    const groups: Array<{ date: string; label: string; items: Transaction[] }> = [];
+    for (const row of rows) {
+      const key = row.transactionDate || "";
+      const last = groups[groups.length - 1];
+      if (last && last.date === key) {
+        last.items.push(row);
+      } else {
+        groups.push({ date: key, label: formatDateGroupLabel(key), items: [row] });
+      }
+    }
+    return groups;
+  }, [rows]);
 
   return (
     <>
@@ -228,25 +256,25 @@ export function TransactionsPage() {
       {error && <div className="status-banner error">{error}</div>}
 
       <div className="transaction-summary">
-        <div className="tx-sum-tile">
-          <div className="tx-sum-icon blue"><Layers size={16} /></div>
+        <div className="tx-sum-tile glass-card">
+          <div className="tx-sum-icon blue"><Layers size={17} /></div>
           <div>
-            <span>Total transactions</span>
-            <strong>{summary?.totalTransactions ?? 0}</strong>
+            <span>Filtered ledger count</span>
+            <strong className="tabular-nums">{summary?.totalTransactions ?? 0}</strong>
           </div>
         </div>
-        <div className="tx-sum-tile">
-          <div className="tx-sum-icon green"><ArrowDownLeft size={16} /></div>
+        <div className="tx-sum-tile glass-card">
+          <div className="tx-sum-icon green"><ArrowDownLeft size={17} /></div>
           <div>
-            <span>Total income</span>
-            <strong className="green-text">{money(summary?.totalIncome ?? 0, currency)}</strong>
+            <span>Filtered inflow</span>
+            <strong className="green-text tabular-nums">{money(summary?.totalIncome ?? 0, currency)}</strong>
           </div>
         </div>
-        <div className="tx-sum-tile">
-          <div className="tx-sum-icon orange"><ArrowUpRight size={16} /></div>
+        <div className="tx-sum-tile glass-card">
+          <div className="tx-sum-icon orange"><ArrowUpRight size={17} /></div>
           <div>
-            <span>Total expenses</span>
-            <strong className="red-text">{money(summary?.totalExpenses ?? 0, currency)}</strong>
+            <span>Filtered outflow</span>
+            <strong className="red-text tabular-nums">{money(summary?.totalExpenses ?? 0, currency)}</strong>
           </div>
         </div>
       </div>
@@ -262,10 +290,11 @@ export function TransactionsPage() {
                 setPage(0);
               }}
               placeholder="Search transactions..."
+              aria-label="Search transactions"
             />
           </div>
           <div className="toolbar-right">
-            <div className="segmented-control" role="tablist" aria-label="Transaction type filter">
+            <div className="segmented-control pill-mode" role="tablist" aria-label="Transaction type filter">
               {(
                 [
                   ["ALL", "All"],
@@ -287,46 +316,57 @@ export function TransactionsPage() {
               ))}
             </div>
             <button
-              className={`filter-button ${showFilters ? "active" : ""}`}
+              type="button"
+              className={`filter-button ${showFilters || activeFilterCount > 0 ? "active" : ""}`}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <SlidersHorizontal size={16} /> Filters
+              <SlidersHorizontal size={15} /> Filters
+              {activeFilterCount > 0 && <span className="filter-badge">{activeFilterCount}</span>}
             </button>
           </div>
         </div>
 
         {showFilters && (
           <div className="inline-filters">
-            <select
-              value={categoryFilter}
-              onChange={(e) => {
-                setCategoryFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All categories</option>
-              {[...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES.filter((c) => c !== "Other")].map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-            <input
-              type="date"
-              value={startDateFilter}
-              onChange={(e) => {
-                setStartDateFilter(e.target.value);
-                setPage(0);
-              }}
-              aria-label="Start date"
-            />
-            <input
-              type="date"
-              value={endDateFilter}
-              onChange={(e) => {
-                setEndDateFilter(e.target.value);
-                setPage(0);
-              }}
-              aria-label="End date"
-            />
+            <label className="inline-filter-field">
+              <span>Category</span>
+              <select
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">All categories</option>
+                {[...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES.filter((c) => c !== "Other")].map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-filter-field">
+              <span>From</span>
+              <input
+                type="date"
+                value={startDateFilter}
+                onChange={(e) => {
+                  setStartDateFilter(e.target.value);
+                  setPage(0);
+                }}
+                aria-label="Start date"
+              />
+            </label>
+            <label className="inline-filter-field">
+              <span>To</span>
+              <input
+                type="date"
+                value={endDateFilter}
+                onChange={(e) => {
+                  setEndDateFilter(e.target.value);
+                  setPage(0);
+                }}
+                aria-label="End date"
+              />
+            </label>
             <button
               type="button"
               className="button button-ghost small-button"
@@ -337,7 +377,7 @@ export function TransactionsPage() {
                 setPage(0);
               }}
             >
-              Clear
+              Reset filters
             </button>
           </div>
         )}
@@ -351,7 +391,7 @@ export function TransactionsPage() {
                 <th>DATE</th>
                 <th>TYPE</th>
                 <th className="align-right">AMOUNT</th>
-                <th />
+                <th className="align-right">ACTIONS</th>
               </tr>
             </thead>
             <tbody>
@@ -369,23 +409,26 @@ export function TransactionsPage() {
                     </div>
                   </td>
                   <td><span className="category-pill">{t.category}</span></td>
-                  <td>{shortDate(t.transactionDate)}</td>
+                  <td className="muted-cell">{shortDate(t.transactionDate)}</td>
                   <td>
                     <span className={`type-pill ${t.type === "INCOME" ? "type-income" : "type-expense"}`}>
                       {t.type === "INCOME" ? "Income" : "Expense"}
                     </span>
                   </td>
-                  <td className={`align-right table-amount ${t.type === "INCOME" ? "green-text" : "red-text"}`}>
+                  <td className={`align-right table-amount tabular-nums ${t.type === "INCOME" ? "green-text" : "red-text"}`}>
                     {t.type === "INCOME" ? "+" : "−"}
                     {money(t.amount, currency)}
                   </td>
                   <td>
                     <div className="table-actions">
-                      <button onClick={() => openEdit(t)} title="Edit"><Pencil size={15} /></button>
+                      <button type="button" onClick={() => openEdit(t)} title="Edit transaction">
+                        <Pencil size={15} />
+                      </button>
                       <button
+                        type="button"
                         disabled={deletingId === t.id}
                         onClick={() => handleDelete(t.id)}
-                        title="Delete"
+                        title="Delete transaction"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -397,28 +440,36 @@ export function TransactionsPage() {
           </table>
         </div>
 
-        {/* Mobile responsive card feed */}
+        {/* Mobile iOS Date-Grouped Feed */}
         <div className="mobile-tx-cards">
-          {rows.map((t) => (
-            <div className="mobile-tx-card" key={t.id}>
-              <div className={`transaction-icon ${t.type === "INCOME" ? "income-bg" : "expense-bg"}`}>
-                {iconFor(t.category)}
-              </div>
-              <div className="mobile-tx-body">
-                <strong>{t.title}</strong>
-                <span>{t.category} · {shortDate(t.transactionDate)}</span>
-              </div>
-              <div className="mobile-tx-right">
-                <b className={t.type === "INCOME" ? "green-text" : "red-text"}>
-                  {t.type === "INCOME" ? "+" : "−"}
-                  {money(t.amount, currency)}
-                </b>
-                <div className="table-actions">
-                  <button onClick={() => openEdit(t)} title="Edit"><Pencil size={14} /></button>
-                  <button disabled={deletingId === t.id} onClick={() => handleDelete(t.id)} title="Delete">
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+          {groupedRows.map((group) => (
+            <div className="mobile-tx-group" key={group.date || group.label}>
+              <div className="mobile-tx-group-label">{group.label}</div>
+              <div className="mobile-tx-group-items">
+                {group.items.map((t) => (
+                  <div className="mobile-tx-card" key={t.id}>
+                    <div className={`transaction-icon ${t.type === "INCOME" ? "income-bg" : "expense-bg"}`}>
+                      {iconFor(t.category)}
+                    </div>
+                    <div className="mobile-tx-body">
+                      <strong>{t.title}</strong>
+                      <span>{t.category}</span>
+                      {t.description && <small>{t.description}</small>}
+                    </div>
+                    <div className="mobile-tx-right">
+                      <b className={`tabular-nums ${t.type === "INCOME" ? "green-text" : "red-text"}`}>
+                        {t.type === "INCOME" ? "+" : "−"}
+                        {money(t.amount, currency)}
+                      </b>
+                      <div className="table-actions">
+                        <button type="button" onClick={() => openEdit(t)} title="Edit"><Pencil size={14} /></button>
+                        <button type="button" disabled={deletingId === t.id} onClick={() => handleDelete(t.id)} title="Delete">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           ))}
@@ -426,17 +477,40 @@ export function TransactionsPage() {
 
         {loading && rows.length === 0 && <div className="empty-state">Loading transactions...</div>}
         {!loading && rows.length === 0 && (
-          <div className="empty-state">No transactions found. Try another search or add a transaction.</div>
+          <EmptyStateCard
+            icon={<Receipt size={18} />}
+            title="No matching transactions"
+            description="Adjust your search filters or record a new ledger entry."
+            action={
+              <button className="button button-soft" onClick={openNew}>
+                <Plus size={14} /> Add transaction
+              </button>
+            }
+          />
         )}
 
         <div className="table-footer">
-          Showing <b>{rows.length}</b> of <b>{totalElements}</b> transactions (Page {page + 1} of {totalPages})
           <span>
-            <button disabled={pagedData?.first ?? true} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+            Showing <b>{rows.length}</b> of <b>{totalElements}</b> transactions (Page {page + 1} of {totalPages})
+          </span>
+          <span className="pagination-controls">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={pagedData?.first ?? true}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
               <ChevronLeft size={15} />
             </button>
-            <button className="current-page">{page + 1}</button>
-            <button disabled={pagedData?.last ?? true} onClick={() => setPage((p) => p + 1)}>
+            <button type="button" className="current-page" aria-current="page">
+              {page + 1}
+            </button>
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={pagedData?.last ?? true}
+              onClick={() => setPage((p) => p + 1)}
+            >
               <ChevronRight size={15} />
             </button>
           </span>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, ShieldCheck, Target, Wallet } from "lucide-react";
+import { Eye, EyeOff, Lock, ShieldCheck, Target, Wallet } from "lucide-react";
 import { CyberBrand } from "../components/CyberUI";
 import { extractApiError } from "../services/apiClient";
 import { useAuth } from "../store/AuthContext";
@@ -13,6 +13,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +56,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <h1>Precision financial intelligence in real time.</h1>
             <p>
               Unify cash flow analytics, dynamic PostgreSQL category budgets, savings vaults, and automated rule-based
-              alerts inside a high-contrast workspace.
+              alerts inside a high-contrast institutional workspace.
             </p>
 
             {/* Architectural Metallic Vault Preview Visual */}
@@ -144,14 +145,24 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             </label>
             <label className="full-field">
               Password
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={isRegister ? "At least 8 characters" : "Enter password"}
-              />
+              <div className="password-field-wrap">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={isRegister ? "At least 8 characters" : "Enter password"}
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </label>
             <div className="modal-actions full-field">
               <button className="button button-primary" style={{ width: "100%" }} disabled={submitting} type="submit">

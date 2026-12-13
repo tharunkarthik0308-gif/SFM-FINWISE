@@ -1,12 +1,13 @@
 import { Check, Palette, RotateCcw, Sparkles } from "lucide-react";
 import { useTheme } from "../store/ThemeContext";
-import { DEFAULT_THEME_ID, type ThemeId } from "../themes/themes";
+import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeId } from "../themes/themes";
 
 export function ThemeGallery({
   onFeedback
 }: {
   onFeedback?: (msg: { type: "success" | "error"; text: string }) => void;
 }) {
+  const defaultTheme = getThemeDefinition(DEFAULT_THEME_ID);
   const {
     themes,
     appliedThemeId,
@@ -41,7 +42,7 @@ export function ThemeGallery({
       await resetTheme();
       onFeedback?.({
         type: "success",
-        text: "Theme reset to Cyber Silver (Default)."
+        text: `Theme reset to ${defaultTheme.name} (Default).`
       });
     } catch {
       onFeedback?.({
@@ -56,11 +57,12 @@ export function ThemeGallery({
       <div className="theme-gallery-header">
         <div>
           <div className="eyebrow">
-            <Palette size={12} /> VISUAL EXPERIENCE ENGINE
+            <Palette size={12} /> VISUAL EXPERIENCE ENGINE · {themes.length} EDITIONS
           </div>
           <h3>Theme Gallery</h3>
           <p>
-            Select any edition to preview the entire workspace live before applying it across sessions.
+            Select any edition to preview glass surfaces, typography, and wave palettes live across desktop and mobile
+            before applying.
           </p>
         </div>
         <div className="theme-gallery-actions">
@@ -71,7 +73,7 @@ export function ThemeGallery({
               disabled={savingTheme}
               onClick={handleReset}
             >
-              <RotateCcw size={13} /> Reset to Cyber Silver
+              <RotateCcw size={13} /> Reset to {defaultTheme.name}
             </button>
           )}
         </div>
@@ -85,7 +87,7 @@ export function ThemeGallery({
               <strong>
                 Live Preview: {activeTheme.code} – {activeTheme.name}
               </strong>
-              <span>Navigate or inspect elements before saving. Unapplied previews revert on cancel.</span>
+              <span>Navigate pages or inspect elements before saving. Unapplied previews revert on cancel.</span>
             </div>
           </div>
           <div className="theme-preview-buttons">
@@ -121,82 +123,129 @@ export function ThemeGallery({
               data-theme-card={theme.id}
               className={`theme-card ${isSelected ? "selected" : ""} ${isApplied ? "applied" : ""}`}
             >
-              {/* Actual miniature UI preview rendered strictly from the theme's tokens */}
+              {/* Rich Frosted Glass Miniature Dashboard Preview */}
               <div
                 className="theme-mini-canvas"
                 style={{
                   backgroundColor: theme.tokens["--bg-deep"],
-                  borderColor: theme.tokens["--border-grey"]
+                  borderColor: isSelected ? theme.tokens["--neon-blue"] : theme.tokens["--glass-border"]
                 }}
               >
-                <div
-                  className="theme-mini-rail"
-                  style={{
-                    backgroundColor: theme.tokens["--bg-elevated"],
-                    borderRightColor: theme.tokens["--border-grey"]
-                  }}
-                >
+                <div className="theme-mini-orbs" aria-hidden="true">
                   <span
-                    className="theme-mini-brand"
-                    style={{ backgroundColor: theme.tokens["--neon-blue"] }}
+                    className="theme-mini-orb orb-a"
+                    style={{ background: theme.tokens["--ambient-glow-1"] }}
                   />
                   <span
-                    className="theme-mini-nav active"
-                    style={{
-                      backgroundColor: theme.tokens["--neon-blue-soft"],
-                      borderLeftColor: theme.tokens["--neon-blue"]
-                    }}
+                    className="theme-mini-orb orb-b"
+                    style={{ background: theme.tokens["--ambient-glow-2"] }}
                   />
                   <span
-                    className="theme-mini-nav"
-                    style={{ backgroundColor: "rgba(255,255,255,0.06)" }}
-                  />
-                  <span
-                    className="theme-mini-nav"
-                    style={{ backgroundColor: "rgba(255,255,255,0.06)" }}
+                    className="theme-mini-orb orb-c"
+                    style={{ background: theme.tokens["--ambient-glow-3"] }}
                   />
                 </div>
-                <div className="theme-mini-main">
-                  <div className="theme-mini-topbar">
+
+                <div className="theme-mini-shell" aria-hidden="true">
+                  {/* Mini Frosted Sidebar */}
+                  <div
+                    className="theme-mini-sidebar"
+                    style={{
+                      background: theme.tokens["--glass-rail"],
+                      borderColor: theme.tokens["--glass-border"]
+                    }}
+                  >
+                    <div className="theme-mini-brand-dot" style={{ background: theme.tokens["--neon-blue"] }} />
                     <span
-                      className="theme-mini-pill"
-                      style={{ backgroundColor: theme.tokens["--surface-charcoal-2"] }}
-                    />
-                    <span
-                      className="theme-mini-cta"
+                      className="theme-mini-nav active"
                       style={{
-                        backgroundColor: theme.tokens["--neon-blue"],
-                        color: theme.tokens["--neon-blue-ink"]
+                        background: theme.tokens["--neon-blue-soft"],
+                        borderLeftColor: theme.tokens["--neon-blue"]
+                      }}
+                    />
+                    <span className="theme-mini-nav" style={{ background: theme.tokens["--glass-border"] }} />
+                    <span className="theme-mini-nav" style={{ background: theme.tokens["--glass-border"] }} />
+                    <span className="theme-mini-nav" style={{ background: theme.tokens["--glass-border"] }} />
+                  </div>
+
+                  {/* Mini Frosted Workspace */}
+                  <div className="theme-mini-main">
+                    <div
+                      className="theme-mini-topbar"
+                      style={{
+                        background: theme.tokens["--surface-glass"],
+                        borderColor: theme.tokens["--glass-border"]
                       }}
                     >
-                      Action
-                    </span>
-                  </div>
-                  <div className="theme-mini-cards">
+                      <span className="theme-mini-search" style={{ background: theme.tokens["--surface-input"] }} />
+                      <span
+                        className="theme-mini-cta"
+                        style={{
+                          background: theme.tokens["--neon-blue"],
+                          color: theme.tokens["--neon-blue-ink"]
+                        }}
+                      />
+                    </div>
+
                     <div
                       className="theme-mini-hero"
                       style={{
-                        background: theme.tokens["--hero-gradient"],
-                        color: theme.tokens["--hero-ink"],
-                        borderColor: theme.tokens["--hero-border"]
+                        background: theme.tokens["--glass-hero"],
+                        borderColor: theme.tokens["--hero-border"],
+                        boxShadow: `inset 0 1px 0 ${theme.tokens["--glass-highlight"]}`
                       }}
                     >
-                      <small>BALANCE</small>
-                      <b>₹44K</b>
-                    </div>
-                    <div
-                      className="theme-mini-chart"
-                      style={{
-                        backgroundColor: theme.tokens["--surface-charcoal"],
-                        borderColor: theme.tokens["--border-grey"]
-                      }}
-                    >
-                      <div className="theme-mini-bars">
-                        <i style={{ height: "42%", backgroundColor: theme.tokens["--chart-expense"] }} />
-                        <i style={{ height: "75%", backgroundColor: theme.tokens["--chart-income"] }} />
-                        <i style={{ height: "54%", backgroundColor: theme.tokens["--chart-expense"] }} />
-                        <i style={{ height: "90%", backgroundColor: theme.tokens["--chart-income"] }} />
+                      <div className="theme-mini-hero-top">
+                        <span style={{ color: theme.tokens["--text-muted"] }}>BALANCE</span>
+                        <span
+                          className="theme-mini-chip"
+                          style={{
+                            background: theme.tokens["--positive-soft"],
+                            color: theme.tokens["--positive"]
+                          }}
+                        >
+                          +12.8%
+                        </span>
                       </div>
+                      <strong className="tabular-nums" style={{ color: theme.tokens["--hero-ink"] }}>
+                        ₹2,46,800
+                      </strong>
+                    </div>
+
+                    <div className="theme-mini-metrics">
+                      <div
+                        className="theme-mini-chart-card"
+                        style={{
+                          background: theme.tokens["--glass-surface"],
+                          borderColor: theme.tokens["--glass-border"],
+                          boxShadow: `inset 0 1px 0 ${theme.tokens["--glass-highlight"]}`
+                        }}
+                      >
+                        <div className="theme-mini-bars">
+                          <span style={{ height: "54%", background: theme.tokens["--chart-income"] }} />
+                          <span style={{ height: "78%", background: theme.tokens["--chart-income"] }} />
+                          <span style={{ height: "44%", background: theme.tokens["--danger"] }} />
+                          <span style={{ height: "92%", background: theme.tokens["--neon-blue"] }} />
+                        </div>
+                        <div className="theme-mini-progress-track">
+                          <span
+                            className="theme-mini-progress-fill"
+                            style={{ background: theme.tokens["--neon-blue"] }}
+                          />
+                        </div>
+                      </div>
+
+                      {isApplied ? (
+                        <span
+                          className="theme-wave-check"
+                          style={{
+                            backgroundColor: theme.tokens["--neon-blue"],
+                            color: theme.tokens["--neon-blue-ink"]
+                          }}
+                        >
+                          <Check size={11} />
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </div>

@@ -30,6 +30,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -46,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class DashboardAndAnalyticsIntegrationTest {
 
     @Autowired
@@ -84,27 +86,17 @@ class DashboardAndAnalyticsIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private IntegrationTestCleaner integrationTestCleaner;
+
     @BeforeEach
     void setUp() {
-        cleanDatabase();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @AfterEach
     void tearDown() {
-        cleanDatabase();
-    }
-
-    private void cleanDatabase() {
-        notificationRepository.deleteAll();
-        alertStateRepository.deleteAll();
-        budgetSettingRepository.deleteAll();
-        userPreferenceRepository.deleteAll();
-        goalContributionRepository.deleteAll();
-        savingsGoalRepository.deleteAll();
-        budgetRepository.deleteAll();
-        transactionRepository.deleteAll();
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @Test

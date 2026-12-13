@@ -16,6 +16,17 @@ export const money = (value: number, currency = "INR") => {
   }).format(Number.isFinite(value) ? value : 0);
 };
 
+export const compactMoney = (value: number, currency = "INR") => {
+  const code = currency || "INR";
+  const locale = LOCALE_FOR_CURRENCY[code] || "en-IN";
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: code,
+    notation: "compact",
+    maximumFractionDigits: 1
+  }).format(Number.isFinite(value) ? value : 0);
+};
+
 export const shortDate = (value: string) => {
   if (!value) return "";
   const isoDate = value.includes("T") ? value : `${value}T00:00:00`;

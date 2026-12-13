@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bell, Check, Target, Zap } from "lucide-react";
-import { PageHeading } from "../components/CyberUI";
+import { EmptyStateCard, PageHeading } from "../components/CyberUI";
 import { extractApiError } from "../services/apiClient";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
@@ -79,6 +79,7 @@ export function NotificationsPage() {
               </button>
             </div>
             <button
+              type="button"
               className="button button-ghost"
               disabled={unreadCount === 0 || markingAll}
               onClick={handleMarkAll}
@@ -93,8 +94,8 @@ export function NotificationsPage() {
 
       <div className="panel notification-panel">
         <div className="notification-panel-head">
-          <strong>Recent activity</strong>
-          <span>{unreadCount} unread</span>
+          <strong>Recent alerts & signals</strong>
+          <span className="tabular-nums">{unreadCount} unread</span>
         </div>
 
         {visibleNotifications.length > 0 ? (
@@ -107,10 +108,11 @@ export function NotificationsPage() {
                   <div className="notification-title-row">
                     <strong>{n.title}</strong>
                     {!n.read && <span className="notif-unread-badge">Unread</span>}
+                    <span className="notif-meta-pill">{style.label}</span>
                     {n.periodKey && <span className="notif-meta-pill">{n.periodKey}</span>}
                   </div>
                   <p>{n.message}</p>
-                  <div className="notification-foot-row">
+                  <div className="notification-foot-row tabular-nums">
                     <span>{formatDateTime(n.createdAt)}</span>
                     {n.thresholdAmount != null && n.currentAmount != null && (
                       <small>
@@ -121,6 +123,7 @@ export function NotificationsPage() {
                 </div>
                 {!n.read && (
                   <button
+                    type="button"
                     className="mark-read"
                     disabled={markingId === n.id || markingAll}
                     onClick={() => handleMarkRead(n.id)}
@@ -132,11 +135,15 @@ export function NotificationsPage() {
             );
           })
         ) : (
-          <div className="empty-state">
-            {filter === "UNREAD"
-              ? "No unread notifications remaining."
-              : "You're all caught up! Alerts appear automatically when spending thresholds or savings floors trigger."}
-          </div>
+          <EmptyStateCard
+            icon={<Bell size={20} />}
+            title={filter === "UNREAD" ? "No unread notifications" : "All guardrails clear"}
+            description={
+              filter === "UNREAD"
+                ? "Every active notification has been acknowledged."
+                : "Alerts appear automatically when spending warnings or savings floors trigger."
+            }
+          />
         )}
       </div>
     </>

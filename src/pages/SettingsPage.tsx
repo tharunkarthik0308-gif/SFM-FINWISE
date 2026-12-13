@@ -129,7 +129,7 @@ export function SettingsPage() {
       {feedback && <div className={`status-banner ${feedback.type}`}>{feedback.text}</div>}
 
       {/* Redesigned Profile Identity Strip */}
-      <div className="panel settings-profile-banner">
+      <div className="panel settings-profile-banner glass-card">
         <div className="profile-header">
           <div className="profile-avatar">{initials}</div>
           <div className="settings-title">
@@ -143,16 +143,20 @@ export function SettingsPage() {
         <div className="settings-profile-stats">
           <div>
             <small>Display currency</small>
-            <strong>{activeCurrency}</strong>
+            <strong className="tabular-nums">{activeCurrency}</strong>
           </div>
           <div>
             <small>Evaluation cycle</small>
             <strong>{periodType}</strong>
           </div>
+          <div>
+            <small>Active edition</small>
+            <strong>{activeTheme.name}</strong>
+          </div>
         </div>
       </div>
 
-      {/* Dedicated 6-Theme Visual Gallery with Live Preview */}
+      {/* Interactive 8-Theme Visual Gallery with Live Preview */}
       <ThemeGallery onFeedback={setFeedback} />
 
       <div className="settings-layout">
@@ -164,6 +168,7 @@ export function SettingsPage() {
               <span>Choose your preferred display currency</span>
             </div>
             <select
+              aria-label="Display currency"
               value={currency}
               disabled={savingPrefs}
               onChange={(e) => {
@@ -189,6 +194,7 @@ export function SettingsPage() {
               disabled={savingPrefs}
               className={`toggle ${alerts ? "on" : ""}`}
               aria-label="Toggle budget notifications"
+              aria-pressed={alerts}
               onClick={() => {
                 const next = !alerts;
                 setAlerts(next);
@@ -297,7 +303,7 @@ export function SettingsPage() {
           </form>
         </div>
 
-        <div className="panel security-card">
+        <div className="panel security-card glass-card">
           <div className="security-icon"><ShieldCheck size={21} /></div>
           <h3>Vault Security & Live Telemetry</h3>
           <p>
@@ -305,7 +311,7 @@ export function SettingsPage() {
             PostgreSQL and isolated via JWT token verification.
           </p>
           {budgetSettings?.currentPeriodEvaluation && (
-            <div className="security-metrics">
+            <div className="security-metrics tabular-nums">
               <div className="security-metric-row">
                 <span>Evaluation period</span>
                 <b>{budgetSettings.currentPeriodEvaluation.periodKey}</b>

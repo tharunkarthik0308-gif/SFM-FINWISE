@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Goal, Pencil, Plus, Target, Trash2 } from "lucide-react";
-import { Modal, PageHeading } from "../components/CyberUI";
+import { Goal, History, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { EmptyStateCard, Modal, PageHeading } from "../components/CyberUI";
 import { extractApiError } from "../services/apiClient";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
@@ -49,7 +49,8 @@ export function GoalsPage() {
 
   const totalTarget = goals.reduce((s, g) => s + g.targetAmount, 0);
   const totalSaved = goals.reduce((s, g) => s + g.savedAmount, 0);
-  const totalPct = totalTarget ? Math.min((totalSaved / totalTarget) * 100, 100) : 0;
+  const totalRemaining = Math.max(totalTarget - totalSaved, 0);
+  const totalPct = totalTarget > 0 ? Math.min((totalSaved / totalTarget) * 100, 100) : 0;
 
   function openNewGoal() {
     setEditingGoal(null);
@@ -184,6 +185,9 @@ export function GoalsPage() {
     }
   }
 
+  const activeGoalsCount = goals.filter((g) => g.status === "ACTIVE").length;
+  const completedGoalsCount = goals.filter((g) => g.status === "COMPLETED").length;
+
   return (
     <>
       <PageHeading
@@ -198,26 +202,36 @@ export function GoalsPage() {
       />
       {error && <div className="status-banner error">{error}</div>}
 
-      <div className="goal-hero">
+      <div className="goal-hero glass-card">
         <div className="goal-hero-copy">
           <div className="eyebrow">CAPITAL RESERVES · {Math.round(totalPct)}% FUNDED</div>
-          <h2>Every contribution accelerates your milestone.</h2>
+          <h2>Build milestone reserves systematically.</h2>
           <p>
-            You have allocated {money(totalSaved, currency)} across {goals.length} vault
-            {goals.length === 1 ? "" : "s"}.
+            Allocated {money(totalSaved, currency)} across {goals.length} vault{goals.length === 1 ? "" : "s"} with{" "}
+            {money(totalRemaining, currency)} remaining to full funding.
           </p>
           <div className="goal-total">
-            <strong>{money(totalSaved, currency)}</strong>
-            <span>of {money(totalTarget, currency)} total target</span>
+            <strong className="tabular-nums">{money(totalSaved, currency)}</strong>
+            <span className="tabular-nums">of {money(totalTarget, currency)} total target</span>
           </div>
           <div className="hero-progress">
             <div style={{ width: `${totalPct}%` }} />
           </div>
         </div>
-        <div className="goal-hero-art">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="hero-coin"><Target size={42} /></div>
+        <div className="goal-hero-stats">
+          <div className="goal-hero-kpi">
+            <span>Active vaults</span>
+            <strong className="tabular-nums">{activeGoalsCount}</strong>
+          </div>
+          <div className="goal-hero-kpi">
+            <span>Completed</span>
+            <strong className="tabular-nums green-text">{completedGoalsCount}</strong>
+          </div>
+          <div className="goal-hero-art" aria-hidden="true">
+            <div className="orbit orbit-one" />
+            <div className="orbit orbit-two" />
+            <div className="hero-coin"><Target size={34} /></div>
+          </div>
         </div>
       </div>
 
@@ -226,7 +240,7 @@ export function GoalsPage() {
           <h3>Your goals</h3>
           <p>Milestone completion calculated directly from persisted contributions</p>
         </div>
-        <span className="goal-count">{goals.filter((g) => g.status === "ACTIVE").length} active goals</span>
+        <span className="goal-count tabular-nums">{activeGoalsCount} active · {completedGoalsCount} completed</span>
       </div>
 
       {goals.length > 0 ? (
@@ -234,20 +248,29 @@ export function GoalsPage() {
           {goals.map((g) => {
             const pct =
               g.progressPercentage ??
-              Math.min(Math.round((g.savedAmount / g.targetAmount) * 100), 100);
+              (g.targetAmount > 0 ? Math.min(Math.round((g.savedAmount / g.targetAmount) * 100), 100) : 0);
             const remaining = g.remainingAmount ?? Math.max(g.targetAmount - g.savedAmount, 0);
             const isCancelled = g.status === "CANCELLED";
+            const isCompleted = g.status === "COMPLETED";
+
             return (
-              <div className="panel goal-card" key={g.id}>
+              <div className={`panel goal-card status-${(g.status || "ACTIVE").toLowerCase()}`} key={g.id}>
                 <div className="goal-card-head">
-                  <div className="goal-icon"><Goal size={20} /></div>
+                  <div className="goal-icon"><Goal size={19} /></div>
                   <div className="toolbar-actions">
-                    <span className="category-pill">{g.status || "ACTIVE"}</span>
-                    <span className="goal-percent">{Math.round(pct)}%</span>
-                    <button className="dots-button" title="Edit goal" onClick={() => openEditGoal(g)}>
+                    <span
+                      className={`goal-status-pill ${
+                        isCompleted ? "completed" : isCancelled ? "cancelled" : "active"
+                      }`}
+                    >
+                      {g.status || "ACTIVE"}
+                    </span>
+                    <span className="goal-percent tabular-nums">{Math.round(pct)}%</span>
+                    <button type="button" className="dots-button" title="Edit goal" onClick={() => openEditGoal(g)}>
                       <Pencil size={14} />
                     </button>
                     <button
+                      type="button"
                       className="dots-button"
                       title="Delete goal"
                       disabled={deletingGoalId === g.id}
@@ -258,21 +281,32 @@ export function GoalsPage() {
                   </div>
                 </div>
                 <h3>{g.goalName}</h3>
-                <p>{g.targetDate ? `Target date · ${shortDate(g.targetDate)}` : "No target date set"}</p>
+                <p>{g.targetDate ? `Target horizon · ${shortDate(g.targetDate)}` : "No target date set"}</p>
                 <div className="goal-amounts">
-                  <strong>{money(g.savedAmount, currency)}</strong>
-                  <span>of {money(g.targetAmount, currency)}</span>
+                  <strong className="tabular-nums">{money(g.savedAmount, currency)}</strong>
+                  <span className="tabular-nums">of {money(g.targetAmount, currency)}</span>
                 </div>
                 <div className="progress-track large">
-                  <div className="progress-fill" style={{ width: `${Math.min(pct, 100)}%` }} />
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.min(pct, 100)}%`,
+                      background: isCompleted
+                        ? activeTheme.tokens["--positive"]
+                        : activeTheme.tokens["--neon-blue"]
+                    }}
+                  />
                 </div>
                 <div className="goal-card-bottom">
-                  <span>{money(remaining, currency)} to go</span>
+                  <span className="tabular-nums">
+                    {remaining <= 0 ? "Target reached" : `${money(remaining, currency)} remaining`}
+                  </span>
                   <div className="toolbar-actions">
-                    <button className="button button-ghost small-button" onClick={() => openHistory(g)}>
-                      History
+                    <button type="button" className="button button-ghost small-button" onClick={() => openHistory(g)}>
+                      <History size={13} /> History
                     </button>
                     <button
+                      type="button"
                       className="button button-soft"
                       disabled={isCancelled}
                       onClick={() => openAddContribution(g)}
@@ -287,7 +321,16 @@ export function GoalsPage() {
         </div>
       ) : (
         <div className="panel">
-          <div className="empty-state">No savings goals yet. Create your first goal to start tracking progress.</div>
+          <EmptyStateCard
+            icon={<Target size={20} />}
+            title="No savings goals created yet"
+            description="Set up your first reserve target and record contributions over time."
+            action={
+              <button className="button button-primary small-button" onClick={openNewGoal}>
+                <Plus size={14} /> Create savings goal
+              </button>
+            }
+          />
         </div>
       )}
 
@@ -305,7 +348,7 @@ export function GoalsPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. New laptop"
+                placeholder="e.g. Emergency reserve"
               />
             </label>
             <label className="full-field">
@@ -414,7 +457,21 @@ export function GoalsPage() {
           {historyLoading ? (
             <div className="empty-state">Loading contributions...</div>
           ) : contributions.length === 0 ? (
-            <div className="empty-state">No contributions added to this goal yet.</div>
+            <EmptyStateCard
+              compact
+              title="No contributions logged yet"
+              description="Add a contribution to start building toward this savings goal."
+              action={
+                historyGoal.status !== "CANCELLED" ? (
+                  <button
+                    className="button button-soft"
+                    onClick={() => openAddContribution(historyGoal)}
+                  >
+                    <Plus size={14} /> Add contribution
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="transaction-list">
               {contributions.map((c) => (
@@ -423,16 +480,18 @@ export function GoalsPage() {
                     <strong>{c.description || "Contribution"}</strong>
                     <span>{shortDate(c.contributionDate)}</span>
                   </div>
-                  <div className="transaction-amount amount-income">+{money(c.amount, currency)}</div>
+                  <div className="transaction-amount amount-income tabular-nums">+{money(c.amount, currency)}</div>
                   {historyGoal.status !== "CANCELLED" && (
                     <div className="table-actions">
                       <button
+                        type="button"
                         title="Edit contribution"
                         onClick={() => openEditContribution(historyGoal.id, c)}
                       >
                         <Pencil size={14} />
                       </button>
                       <button
+                        type="button"
                         className="row-delete"
                         title="Delete contribution"
                         disabled={deletingContributionId === c.id}

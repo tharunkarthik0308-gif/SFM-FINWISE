@@ -7,16 +7,19 @@ import {
   ChevronRight,
   CreditCard,
   Ellipsis,
+  Flag,
+  Home,
   LayoutDashboard,
   LogOut,
-  Menu,
+  MoreHorizontal,
   Palette,
   Search,
   Settings,
   Target,
-  Wallet
+  Wallet,
+  X
 } from "lucide-react";
-import { CyberBrand } from "../components/CyberUI";
+import { AmbientBackdrop, CyberBrand } from "../components/CyberUI";
 import { useAuth } from "../store/AuthContext";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
@@ -39,10 +42,17 @@ const navItems = [
   { label: "Analytics", path: "/analytics", icon: Activity }
 ];
 
+const mobileTabItems = [
+  { label: "Home", path: "/dashboard", icon: Home },
+  { label: "Transactions", path: "/transactions", icon: CreditCard },
+  { label: "Budgets", path: "/budgets", icon: Wallet },
+  { label: "Goals", path: "/goals", icon: Flag }
+];
+
 function RouteFallback() {
   return (
     <div className="panel">
-      <div className="empty-state">Loading module...</div>
+      <div className="empty-state">Loading workspace module...</div>
     </div>
   );
 }
@@ -52,31 +62,37 @@ function App() {
 
   if (loading) {
     return (
-      <div className="auth-shell">
-        <div className="panel auth-card">
-          <div className="empty-state">Verifying your session...</div>
+      <>
+        <AmbientBackdrop />
+        <div className="auth-shell">
+          <div className="panel auth-card">
+            <div className="empty-state">Verifying your session...</div>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        <Route
-          path="/login"
-          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="login" />}
-        />
-        <Route
-          path="/register"
-          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="register" />}
-        />
-        <Route
-          path="/*"
-          element={isAuthenticated ? <ProtectedShell /> : <Navigate to="/login" replace />}
-        />
-      </Routes>
-    </Suspense>
+    <>
+      <AmbientBackdrop />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route
+            path="/login"
+            element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="login" />}
+          />
+          <Route
+            path="/register"
+            element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="register" />}
+          />
+          <Route
+            path="/*"
+            element={isAuthenticated ? <ProtectedShell /> : <Navigate to="/login" replace />}
+          />
+        </Routes>
+      </Suspense>
+    </>
   );
 }
 
@@ -84,15 +100,18 @@ function ProtectedShell() {
   const { user, logout } = useAuth();
   const { unreadCount, error } = useFinance();
   const { activeTheme, isPreviewing, savingTheme, applyTheme, cancelPreview } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [topSearch, setTopSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const profileWrapRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    setProfileOpen(false);
+    setMoreOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -100,31 +119,51 @@ function ProtectedShell() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchInputRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setProfileOpen(false);
+        setMoreOpen(false);
       }
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
+  useEffect(() => {
+    if (!profileOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (profileWrapRef.current && !profileWrapRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [profileOpen]);
+
   const title =
     navItems.find((n) => n.path === location.pathname)?.label ||
     (location.pathname === "/notifications" ? "Notifications" : "Settings");
+
+  const isMoreRoute =
+    location.pathname === "/analytics" ||
+    location.pathname === "/notifications" ||
+    location.pathname === "/settings";
 
   const initials = getInitials(user?.fullName);
 
   async function handleLogout() {
     setProfileOpen(false);
+    setMoreOpen(false);
     await logout();
     navigate("/login", { replace: true });
   }
 
   return (
     <div className="app-shell">
-      {mobileOpen && (
-        <button className="mobile-scrim" aria-label="Close menu" onClick={() => setMobileOpen(false)} />
-      )}
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-        <CyberBrand subtitle={`${activeTheme.name.toUpperCase()} EDITION`} />
+      {/* Desktop Left Fixed Sidebar (>960px) */}
+      <aside className="sidebar" aria-label="Desktop navigation">
+        <div className="sidebar-brand-row">
+          <CyberBrand subtitle={`${activeTheme.name.toUpperCase()} EDITION`} />
+        </div>
 
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav">
@@ -132,7 +171,6 @@ function ProtectedShell() {
             <NavLink
               key={item.path}
               to={item.path}
-              onClick={() => setMobileOpen(false)}
               className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
             >
               <item.icon size={18} />
@@ -146,7 +184,6 @@ function ProtectedShell() {
         <nav className="side-nav">
           <NavLink
             to="/notifications"
-            onClick={() => setMobileOpen(false)}
             className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
           >
             <Bell size={18} />
@@ -155,7 +192,6 @@ function ProtectedShell() {
           </NavLink>
           <NavLink
             to="/settings"
-            onClick={() => setMobileOpen(false)}
             className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
           >
             <Settings size={18} />
@@ -163,19 +199,24 @@ function ProtectedShell() {
           </NavLink>
         </nav>
 
-        <div className="sidebar-bottom">
+        <div className="sidebar-bottom" ref={profileWrapRef}>
           <div className="vault-status-card">
             <div className="vault-status-head">
               <span className="vault-pulse" />
-              <strong>{activeTheme.code} · SYNCED</strong>
+              <strong>{activeTheme.code} · {activeTheme.name.toUpperCase()}</strong>
             </div>
-            <p>Live PostgreSQL ledger & guardrail alerts active.</p>
-            <button onClick={() => { setMobileOpen(false); navigate("/settings"); }}>
-              <Palette size={12} /> Theme & rules <ChevronRight size={14} />
+            <p>Live PostgreSQL ledger sync & guardrail monitoring active.</p>
+            <button type="button" onClick={() => navigate("/settings")}>
+              <Palette size={12} /> Theme Gallery & rules <ChevronRight size={14} />
             </button>
           </div>
 
-          <button className="user-mini" onClick={() => setProfileOpen(!profileOpen)}>
+          <button
+            type="button"
+            className="user-mini"
+            aria-expanded={profileOpen}
+            onClick={() => setProfileOpen(!profileOpen)}
+          >
             <div className="avatar">{initials}</div>
             <div className="user-meta">
               <strong>{user?.fullName || "Account"}</strong>
@@ -185,11 +226,11 @@ function ProtectedShell() {
           </button>
 
           {profileOpen && (
-            <div className="profile-pop">
-              <NavLink to="/settings" onClick={() => setProfileOpen(false)}>
-                Account settings
+            <div className="profile-pop" role="menu">
+              <NavLink to="/settings" role="menuitem" onClick={() => setProfileOpen(false)}>
+                <Settings size={14} /> Account & themes
               </NavLink>
-              <button onClick={handleLogout}>
+              <button type="button" role="menuitem" onClick={handleLogout}>
                 <LogOut size={14} /> Sign out
               </button>
             </div>
@@ -199,22 +240,24 @@ function ProtectedShell() {
 
       <main className="main-area">
         <header className="topbar">
-          <button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu">
-            <Menu size={21} />
-          </button>
-          <div className="breadcrumbs">
-            <span>Workspace</span>
-            <ChevronRight size={14} />
-            <strong>{title}</strong>
+          <div className="topbar-left">
+            <div className="mobile-brand-header">
+              <CyberBrand compact />
+            </div>
+            <div className="breadcrumbs">
+              <span>Workspace</span>
+              <ChevronRight size={14} />
+              <strong>{title}</strong>
+            </div>
           </div>
           <div className="top-actions">
             <div className="search-box">
-              <Search size={16} />
+              <Search size={15} />
               <input
                 ref={searchInputRef}
                 value={topSearch}
                 onChange={(e) => setTopSearch(e.target.value)}
-                placeholder="Search anything..."
+                placeholder="Search ledger..."
                 aria-label="Search transactions"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -223,7 +266,7 @@ function ProtectedShell() {
                   }
                 }}
               />
-              <kbd>⌘ K</kbd>
+              <kbd>⌘K</kbd>
             </div>
             <button
               type="button"
@@ -235,10 +278,18 @@ function ProtectedShell() {
               <span>{activeTheme.name}</span>
             </button>
             <NavLink to="/notifications" className="icon-button bell-button" aria-label="Notifications">
-              <Bell size={19} />
+              <Bell size={18} />
               {unreadCount > 0 && <i />}
             </NavLink>
-            <div className="top-avatar">{initials}</div>
+            <button
+              type="button"
+              className="top-avatar"
+              aria-label="Open settings"
+              onClick={() => navigate("/settings")}
+              title={user?.fullName || "Account settings"}
+            >
+              {initials}
+            </button>
           </div>
         </header>
 
@@ -292,6 +343,130 @@ function ProtectedShell() {
           </Suspense>
         </div>
       </main>
+
+      {/* Mobile & Tablet iOS Frosted Bottom Tab Bar (<= 960px only) */}
+      <nav className="mobile-tab-bar" aria-label="Mobile navigation">
+        {mobileTabItems.map((item) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            onClick={() => setMoreOpen(false)}
+            className={({ isActive }) => `mobile-tab-item ${isActive && !moreOpen ? "active" : ""}`}
+          >
+            <span className="mobile-tab-icon">
+              <item.icon size={19} />
+            </span>
+            <span className="mobile-tab-label">{item.label}</span>
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          className={`mobile-tab-item ${moreOpen || isMoreRoute ? "active" : ""}`}
+          aria-expanded={moreOpen}
+          aria-label="More navigation options"
+          onClick={() => setMoreOpen((prev) => !prev)}
+        >
+          <span className="mobile-tab-icon">
+            <MoreHorizontal size={19} />
+            {unreadCount > 0 && <i className="mobile-tab-dot" />}
+          </span>
+          <span className="mobile-tab-label">More</span>
+        </button>
+      </nav>
+
+      {/* iOS Frosted More Action Sheet */}
+      {moreOpen && (
+        <div
+          className="mobile-sheet-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setMoreOpen(false);
+          }}
+        >
+          <div className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="More workspace options">
+            <div className="mobile-sheet-handle" aria-hidden="true" />
+            <div className="mobile-sheet-head">
+              <div className="mobile-sheet-user">
+                <div className="avatar">{initials}</div>
+                <div className="user-meta">
+                  <strong>{user?.fullName || "Account"}</strong>
+                  <span>{activeTheme.name} Edition</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="mobile-sheet-close"
+                aria-label="Close menu"
+                onClick={() => setMoreOpen(false)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="mobile-sheet-links">
+              <button
+                type="button"
+                className={`mobile-sheet-link ${location.pathname === "/analytics" ? "active" : ""}`}
+                onClick={() => {
+                  setMoreOpen(false);
+                  navigate("/analytics");
+                }}
+              >
+                <span className="mobile-sheet-icon"><Activity size={18} /></span>
+                <div>
+                  <strong>Analytics</strong>
+                  <span>Income trends & category shares</span>
+                </div>
+                <ChevronRight size={16} />
+              </button>
+
+              <button
+                type="button"
+                className={`mobile-sheet-link ${location.pathname === "/notifications" ? "active" : ""}`}
+                onClick={() => {
+                  setMoreOpen(false);
+                  navigate("/notifications");
+                }}
+              >
+                <span className="mobile-sheet-icon"><Bell size={18} /></span>
+                <div>
+                  <strong>Notifications</strong>
+                  <span>Spending warnings & savings alerts</span>
+                </div>
+                {unreadCount > 0 ? (
+                  <span className="notification-count">{unreadCount}</span>
+                ) : (
+                  <ChevronRight size={16} />
+                )}
+              </button>
+
+              <button
+                type="button"
+                className={`mobile-sheet-link ${location.pathname === "/settings" ? "active" : ""}`}
+                onClick={() => {
+                  setMoreOpen(false);
+                  navigate("/settings");
+                }}
+              >
+                <span className="mobile-sheet-icon"><Palette size={18} /></span>
+                <div>
+                  <strong>Settings & 8 Themes</strong>
+                  <span>Currency, rules & visual studio</span>
+                </div>
+                <ChevronRight size={16} />
+              </button>
+
+              <button type="button" className="mobile-sheet-link danger" onClick={handleLogout}>
+                <span className="mobile-sheet-icon"><LogOut size={18} /></span>
+                <div>
+                  <strong>Sign out</strong>
+                  <span>End authenticated session</span>
+                </div>
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

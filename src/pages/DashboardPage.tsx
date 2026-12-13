@@ -3,13 +3,17 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BarChart2,
   Ellipsis,
+  Flag,
   Plus,
+  Receipt,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Target,
-  Trash2
+  Trash2,
+  Wallet
 } from "lucide-react";
 import {
   Area,
@@ -23,14 +27,20 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { MetallicBalanceCard, PageHeading, StatCard } from "../components/CyberUI";
+import {
+  ChartTooltipCard,
+  EmptyStateCard,
+  MetallicBalanceCard,
+  PageHeading,
+  StatCard
+} from "../components/CyberUI";
 import { analyticsApi } from "../services/financeApi";
 import { useAuth } from "../store/AuthContext";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
 import type { AnalyticsOverview, CategoryAnalytics, MonthlyTrendItem, Transaction } from "../types";
 import { iconFor } from "../utils/categories";
-import { money, shortDate } from "../utils/format";
+import { compactMoney, money, shortDate } from "../utils/format";
 
 export function TransactionList({
   items,
@@ -54,7 +64,7 @@ export function TransactionList({
               {t.category} · {shortDate(t.transactionDate)}
             </span>
           </div>
-          <div className={`transaction-amount ${t.type === "INCOME" ? "amount-income" : "amount-expense"}`}>
+          <div className={`transaction-amount tabular-nums ${t.type === "INCOME" ? "amount-income" : "amount-expense"}`}>
             {t.type === "INCOME" ? "+" : "−"}
             {money(t.amount, currency)}
           </div>
@@ -123,15 +133,15 @@ export function DashboardPage() {
   const incomeColor = activeTheme.tokens["--chart-income"];
   const expenseColor = activeTheme.tokens["--chart-expense"];
   const mutedColor = activeTheme.tokens["--text-muted"];
-  const gridColor = activeTheme.tokens["--border-grey"];
+  const gridColor = activeTheme.tokens["--chart-grid"];
   const paletteColors = activeTheme.chartColors;
 
   const monthlyChartData = useMemo(
     () =>
       monthlyTrends.map((m) => ({
         month: m.monthLabel,
-        income: m.income,
-        expense: m.expenses
+        Income: m.income,
+        Expenses: m.expenses
       })),
     [monthlyTrends]
   );
@@ -154,17 +164,17 @@ export function DashboardPage() {
       ? "Spending warning threshold reached"
       : dashboardSummary?.savingsFloorTriggered
         ? "Minimum savings floor alert"
-        : "Your financial overview is up to date!";
+        : "Your financial overview is up to date";
 
   const insightMessage = dashboardSummary?.validationWarning
     ? dashboardSummary.validationWarning
-    : `Current month balance is ${money(monthBalance, currency)} with ${money(plannedSpendable, currency)} planned spendable.`;
+    : `Current month balance is ${money(monthBalance, currency)} with ${money(plannedSpendable, currency)} planned spendable headroom.`;
 
   const spendableProgress =
     income > 0 ? Math.min(Math.max((plannedSpendable / income) * 100, 0), 100) : 0;
 
   const primaryGoal = goals[0];
-  const primaryGoalPct = primaryGoal
+  const primaryGoalPct = primaryGoal && primaryGoal.targetAmount > 0
     ? Math.min(Math.round((primaryGoal.savedAmount / primaryGoal.targetAmount) * 100), 100)
     : 0;
 
@@ -175,7 +185,7 @@ export function DashboardPage() {
         title={`Good day, ${firstName}`}
         description="Real-time portfolio liquidity, cash flow telemetry, and guardrail monitoring."
         action={
-          <div className="toolbar-actions">
+          <div className="toolbar-actions desktop-only-actions">
             <button className="button button-ghost" onClick={() => navigate("/settings")}>
               Budget rules
             </button>
@@ -186,7 +196,7 @@ export function DashboardPage() {
         }
       />
 
-      <div className={`insight-banner ${hasAlert ? "is-alert" : ""}`}>
+      <div className={`insight-banner glass-card ${hasAlert ? "is-alert" : ""}`}>
         <div className="insight-symbol">
           {hasAlert ? <ShieldAlert size={18} /> : <Sparkles size={18} />}
         </div>
@@ -194,12 +204,20 @@ export function DashboardPage() {
           <strong>{insightTitle}</strong>
           <span>{loading && !dashboardSummary ? "Loading your latest financial metrics..." : insightMessage}</span>
         </div>
-        <button onClick={() => navigate("/analytics")}>
-          View insights <ArrowUpRight size={15} />
-        </button>
+        <div className="insight-quick-links">
+          <button type="button" className="quick-chip" onClick={() => navigate("/budgets")}>
+            <Wallet size={13} /> Budgets
+          </button>
+          <button type="button" className="quick-chip" onClick={() => navigate("/goals")}>
+            <Target size={13} /> Goals
+          </button>
+          <button type="button" className="quick-chip accent" onClick={() => navigate("/analytics")}>
+            <BarChart2 size={13} /> View insights <ArrowUpRight size={14} />
+          </button>
+        </div>
       </div>
 
-      {/* Asymmetric Command Bento Hero: Metallic Liquidity Vault + Telemetry Cluster */}
+      {/* Asymmetric Command Bento Hero */}
       <section className="stats-grid bento-hero-grid">
         <MetallicBalanceCard
           balanceFormatted={money(balance, currency)}
@@ -210,6 +228,51 @@ export function DashboardPage() {
           activeBudgets={dashboardSummary?.activeBudgetCount ?? budgets.length}
           activeGoals={dashboardSummary?.activeSavingsGoalsCount ?? goals.length}
         />
+
+        {/* iOS Mobile 4-Tile Quick Actions (Hidden on desktop where toolbar handles CTAs) */}
+        <div className="mobile-quick-actions" aria-label="Quick actions">
+          <button type="button" className="mobile-quick-tile" onClick={() => navigate("/transactions?new=1")}>
+            <span className="mobile-quick-icon primary"><Plus size={19} /></span>
+            <span>Add Txn</span>
+          </button>
+          <button type="button" className="mobile-quick-tile" onClick={() => navigate("/budgets")}>
+            <span className="mobile-quick-icon"><Target size={18} /></span>
+            <span>Set Budget</span>
+          </button>
+          <button type="button" className="mobile-quick-tile" onClick={() => navigate("/goals")}>
+            <span className="mobile-quick-icon"><Flag size={18} /></span>
+            <span>New Goal</span>
+          </button>
+          <button type="button" className="mobile-quick-tile" onClick={() => navigate("/analytics")}>
+            <span className="mobile-quick-icon"><BarChart2 size={18} /></span>
+            <span>Analytics</span>
+          </button>
+        </div>
+
+        {/* iOS Mobile Unified "This Month" Dual Split Card */}
+        <div className="panel mobile-month-card">
+          <div className="mobile-month-head">
+            <span>This Month</span>
+            <small className="tabular-nums">Spendable: {money(plannedSpendable, currency)}</small>
+          </div>
+          <div className="mobile-month-pair">
+            <div className="mobile-month-col">
+              <span className="mobile-month-arrow pos"><ArrowDownLeft size={15} /></span>
+              <div>
+                <small>Income</small>
+                <strong className="green-text tabular-nums">{money(monthIncome, currency)}</strong>
+              </div>
+            </div>
+            <div className="mobile-month-divider" aria-hidden="true" />
+            <div className="mobile-month-col">
+              <span className="mobile-month-arrow neg"><ArrowUpRight size={15} /></span>
+              <div>
+                <small>Expenses</small>
+                <strong className="red-text tabular-nums">{money(monthExpenses, currency)}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div className="telemetry-cluster">
           <div className="telemetry-pair">
@@ -235,20 +298,20 @@ export function DashboardPage() {
             />
           </div>
 
-          <div className="stat-card accent-blue spendable-panoramic">
+          <div className="stat-card glass-card accent-blue spendable-panoramic">
             <div className="spendable-head">
               <div>
                 <div className="stat-label-group">
                   <span>Planned spendable</span>
                   <small className="stat-tag">ALLOCATED HEADROOM</small>
                 </div>
-                <div className="stat-value">{money(plannedSpendable, currency)}</div>
+                <div className="stat-value tabular-nums">{money(plannedSpendable, currency)}</div>
               </div>
               <div className="spendable-right">
                 <span className="stat-icon blue"><Target size={18} /></span>
                 <div className="spendable-meta">
                   <small>Savings goal reserve</small>
-                  <strong>{money(dashboardSummary?.totalSavingsGoal ?? 0, currency)}</strong>
+                  <strong className="tabular-nums">{money(dashboardSummary?.totalSavingsGoal ?? 0, currency)}</strong>
                 </div>
               </div>
             </div>
@@ -315,10 +378,10 @@ export function DashboardPage() {
           <div className="chart-wrap">
             {monthlyChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={monthlyChartData} margin={{ top: 12, right: 8, left: -10, bottom: 0 }}>
+                <AreaChart data={monthlyChartData} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="themeIncomeFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={incomeColor} stopOpacity={0.32} />
+                      <stop offset="0%" stopColor={incomeColor} stopOpacity={0.3} />
                       <stop offset="100%" stopColor={incomeColor} stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="themeExpenseFill" x1="0" y1="0" x2="0" y2="1">
@@ -327,22 +390,27 @@ export function DashboardPage() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke={gridColor} strokeDasharray="3 4" vertical={false} />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: mutedColor, fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: mutedColor, fontSize: 11 }} />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: mutedColor, fontSize: 12 }} dy={8} />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    width={54}
+                    tickFormatter={(v: number) => compactMoney(v, currency)}
+                    tick={{ fill: mutedColor, fontSize: 11 }}
+                  />
                   <Tooltip
-                    formatter={(v: number) => money(v, currency)}
-                    contentStyle={{
-                      backgroundColor: activeTheme.tokens["--surface-charcoal"],
-                      border: `1px solid ${activeTheme.tokens["--border-grey"]}`,
-                      borderRadius: 12,
-                      fontSize: 12,
-                      color: activeTheme.tokens["--silver-ice"]
-                    }}
-                    itemStyle={{ color: activeTheme.tokens["--silver-bright"] }}
+                    content={({ active, payload, label }) => (
+                      <ChartTooltipCard
+                        active={active}
+                        payload={payload}
+                        label={String(label || "")}
+                        valueFormatter={(val) => money(val, currency)}
+                      />
+                    )}
                   />
                   <Area
                     type="monotone"
-                    dataKey="income"
+                    dataKey="Income"
                     stroke={incomeColor}
                     strokeWidth={2.5}
                     fill="url(#themeIncomeFill)"
@@ -352,7 +420,7 @@ export function DashboardPage() {
                   />
                   <Area
                     type="monotone"
-                    dataKey="expense"
+                    dataKey="Expenses"
                     stroke={expenseColor}
                     strokeWidth={2.2}
                     fill="url(#themeExpenseFill)"
@@ -363,7 +431,11 @@ export function DashboardPage() {
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="empty-state">Add transactions to visualize your monthly cash flow.</div>
+              <EmptyStateCard
+                compact
+                title="No cash flow activity yet"
+                description="Add transactions to plot your monthly income vs expense trajectory."
+              />
             )}
           </div>
         </div>
@@ -379,7 +451,7 @@ export function DashboardPage() {
             </button>
           </div>
           {donutCategories.length > 0 ? (
-            <>
+            <div className="spending-split-layout">
               <div className="donut-wrap">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -387,8 +459,8 @@ export function DashboardPage() {
                       data={donutCategories}
                       dataKey="percentage"
                       nameKey="category"
-                      innerRadius={67}
-                      outerRadius={91}
+                      innerRadius="58%"
+                      outerRadius="84%"
                       paddingAngle={4}
                       stroke="none"
                       isAnimationActive={false}
@@ -398,20 +470,18 @@ export function DashboardPage() {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(v: number) => `${v}%`}
-                      contentStyle={{
-                        backgroundColor: activeTheme.tokens["--surface-charcoal"],
-                        border: `1px solid ${activeTheme.tokens["--border-grey"]}`,
-                        borderRadius: 12,
-                        fontSize: 12,
-                        color: activeTheme.tokens["--silver-ice"]
-                      }}
-                      itemStyle={{ color: activeTheme.tokens["--silver-bright"] }}
+                      content={({ active, payload }) => (
+                        <ChartTooltipCard
+                          active={active}
+                          payload={payload}
+                          valueFormatter={(val) => `${val.toFixed(1)}%`}
+                        />
+                      )}
                     />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="donut-center">
-                  <strong>{money(donutTotal, currency)}</strong>
+                  <strong className="tabular-nums">{money(donutTotal, currency)}</strong>
                   <span>This month</span>
                 </div>
               </div>
@@ -422,13 +492,20 @@ export function DashboardPage() {
                       <i style={{ background: paletteColors[idx % paletteColors.length] }} />
                       {c.category}
                     </span>
-                    <b>{Math.round(c.percentage)}%</b>
+                    <div className="category-legend-values">
+                      <small className="tabular-nums">{money(c.amount, currency)}</small>
+                      <b className="tabular-nums">{Math.round(c.percentage)}%</b>
+                    </div>
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           ) : (
-            <div className="empty-state">No expenses recorded for this month yet.</div>
+            <EmptyStateCard
+              compact
+              title="No expenses this month"
+              description="Expense categories will populate once expenses are recorded."
+            />
           )}
         </div>
       </section>
@@ -448,7 +525,17 @@ export function DashboardPage() {
           {recentTransactions.length > 0 ? (
             <TransactionList items={recentTransactions} currency={currency} />
           ) : (
-            <div className="empty-state">No transactions yet. Add your first income or expense.</div>
+            <EmptyStateCard
+              compact
+              icon={<Receipt size={18} />}
+              title="No transactions recorded yet"
+              description="Start logging income or expenses to power real-time budgets and alerts."
+              action={
+                <button className="button button-soft" onClick={() => navigate("/transactions?new=1")}>
+                  <Plus size={14} /> Add transaction
+                </button>
+              }
+            />
           )}
         </div>
 
@@ -485,9 +572,9 @@ export function DashboardPage() {
                 <small>FEATURED SAVINGS VAULT</small>
                 <strong>{primaryGoal?.goalName || "Create a savings goal"}</strong>
               </div>
-              <b className="goal-spotlight-pct">{primaryGoalPct}%</b>
+              <b className="goal-spotlight-pct tabular-nums">{primaryGoalPct}%</b>
             </div>
-            <div className="goal-spotlight-sub">
+            <div className="goal-spotlight-sub tabular-nums">
               {primaryGoal
                 ? `${money(primaryGoal.savedAmount, currency)} saved of ${money(primaryGoal.targetAmount, currency)}`
                 : "Set a target to track milestone velocity"}
@@ -501,19 +588,20 @@ export function DashboardPage() {
             <div className="budget-mini-list">
               {budgets.slice(0, 4).map((b) => {
                 const isOver = b.overBudget ?? b.spent > b.monthlyLimit;
+                const pct = b.percentageUsed ?? (b.monthlyLimit > 0 ? (b.spent / b.monthlyLimit) * 100 : 0);
                 return (
                   <div className="budget-mini" key={b.id}>
                     <div className="budget-mini-head">
                       <span>{b.category}</span>
-                      <b>
-                        {money(b.spent, currency)} / {money(b.monthlyLimit, currency)}
+                      <b className="tabular-nums">
+                        {money(b.spent, currency)} / {money(b.monthlyLimit, currency)} ({Math.round(pct)}%)
                       </b>
                     </div>
                     <div className="progress-track">
                       <div
                         className="progress-fill"
                         style={{
-                          width: `${Math.min(b.percentageUsed ?? 0, 100)}%`,
+                          width: `${Math.min(pct, 100)}%`,
                           background: isOver ? activeTheme.tokens["--danger"] : activeTheme.tokens["--neon-blue"]
                         }}
                       />
@@ -523,7 +611,17 @@ export function DashboardPage() {
               })}
             </div>
           ) : (
-            <div className="empty-state compact-empty">No budgets configured for this month yet.</div>
+            <EmptyStateCard
+              compact
+              icon={<Wallet size={18} />}
+              title="No budgets configured this month"
+              description="Assign category caps to track real-time utilization."
+              action={
+                <button className="button button-soft" onClick={() => navigate("/budgets")}>
+                  <Plus size={14} /> Create budget
+                </button>
+              }
+            />
           )}
         </div>
       </section>

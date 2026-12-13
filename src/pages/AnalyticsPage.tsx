@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownLeft, ArrowUpRight, Download, Sparkles, Target } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, Download, Sparkles, Target } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -10,13 +10,14 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { PageHeading, StatCard } from "../components/CyberUI";
+import { ChartTooltipCard, EmptyStateCard, PageHeading, StatCard } from "../components/CyberUI";
 import { extractApiError } from "../services/apiClient";
 import { analyticsApi } from "../services/financeApi";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
 import type { AnalyticsOverview, CategoryAnalytics, MonthlyTrendItem } from "../types";
-import { money } from "../utils/format";
+import { iconFor } from "../utils/categories";
+import { compactMoney, money } from "../utils/format";
 
 export function AnalyticsPage() {
   const { currency } = useFinance();
@@ -91,18 +92,20 @@ export function AnalyticsPage() {
   const incomeColor = activeTheme.tokens["--chart-income"];
   const expenseColor = activeTheme.tokens["--chart-expense"];
   const mutedColor = activeTheme.tokens["--text-muted"];
-  const gridColor = activeTheme.tokens["--border-grey"];
+  const gridColor = activeTheme.tokens["--chart-grid"];
   const paletteColors = activeTheme.chartColors;
 
   const barData = useMemo(
     () =>
       monthlyTrends.map((m) => ({
         month: m.monthLabel,
-        income: m.income,
-        expense: m.expenses
+        Income: m.income,
+        Expenses: m.expenses
       })),
     [monthlyTrends]
   );
+
+  const topCategory = categoriesList[0];
 
   return (
     <>
@@ -112,7 +115,7 @@ export function AnalyticsPage() {
         description="Comparative inflow performance, expense distribution, and period savings velocity."
         action={
           <div className="toolbar-right">
-            <div className="segmented-control" role="tablist" aria-label="Analytics period">
+            <div className="segmented-control pill-mode" role="tablist" aria-label="Analytics period">
               {(
                 [
                   ["currentMonth", "This month"],
@@ -130,7 +133,7 @@ export function AnalyticsPage() {
                 </button>
               ))}
             </div>
-            <button className="button button-ghost" onClick={() => window.print()}>
+            <button type="button" className="button button-ghost" onClick={() => window.print()}>
               <Download size={16} /> Export report
             </button>
           </div>
@@ -139,10 +142,15 @@ export function AnalyticsPage() {
 
       {periodMode === "custom" && (
         <div className="panel date-range-bar">
-          <div className="toolbar-actions">
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            <span>to</span>
-            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <div className="inline-filters bare">
+            <label className="inline-filter-field">
+              <span>From date</span>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            </label>
+            <label className="inline-filter-field">
+              <span>To date</span>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            </label>
           </div>
         </div>
       )}
@@ -200,32 +208,50 @@ export function AnalyticsPage() {
               <h3>Income vs expenses</h3>
               <p>Monthly comparison ({currency})</p>
             </div>
+            {overview && (
+              <span className="notif-meta-pill">
+                {overview.transactionCount} txn{overview.transactionCount === 1 ? "" : "s"}
+              </span>
+            )}
           </div>
           <div className="chart-wrap tall-chart">
             {loading && barData.length === 0 ? (
               <div className="empty-state">Loading analytics...</div>
-            ) : (
+            ) : barData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barData}>
+                <BarChart data={barData} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke={gridColor} strokeDasharray="3 4" vertical={false} />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: mutedColor, fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: mutedColor, fontSize: 11 }} />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    width={56}
+                    tickFormatter={(v: number) => compactMoney(v, currency)}
+                    tick={{ fill: mutedColor, fontSize: 11 }}
+                  />
                   <Tooltip
-                    formatter={(v: number) => money(v, currency)}
-                    contentStyle={{
-                      backgroundColor: activeTheme.tokens["--surface-charcoal"],
-                      border: `1px solid ${activeTheme.tokens["--border-grey"]}`,
-                      borderRadius: 12,
-                      fontSize: 12,
-                      color: activeTheme.tokens["--silver-ice"]
-                    }}
-                    itemStyle={{ color: activeTheme.tokens["--silver-bright"] }}
+                    cursor={{ fill: "rgba(255, 255, 255, 0.03)" }}
+                    content={({ active, payload, label }) => (
+                      <ChartTooltipCard
+                        active={active}
+                        payload={payload}
+                        label={String(label || "")}
+                        valueFormatter={(val) => money(val, currency)}
+                      />
+                    )}
                   />
                   <Legend wrapperStyle={{ color: activeTheme.tokens["--silver-ice"], fontSize: 12 }} />
-                  <Bar dataKey="income" fill={incomeColor} radius={[5, 5, 0, 0]} isAnimationActive={false} />
-                  <Bar dataKey="expense" fill={expenseColor} radius={[5, 5, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="Income" fill={incomeColor} radius={[6, 6, 0, 0]} maxBarSize={32} isAnimationActive={false} />
+                  <Bar dataKey="Expenses" fill={expenseColor} radius={[6, 6, 0, 0]} maxBarSize={32} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
+            ) : (
+              <EmptyStateCard
+                compact
+                icon={<BarChart3 size={18} />}
+                title="No chart data in selected range"
+                description="Choose a broader date range or record income and expense transactions."
+              />
             )}
           </div>
         </div>
@@ -234,41 +260,56 @@ export function AnalyticsPage() {
           <div className="panel-heading">
             <div>
               <h3>Expense categories</h3>
-              <p>Based on your recorded expenses</p>
+              <p>Ranked share of recorded spending</p>
             </div>
+            {topCategory && (
+              <span className="notif-meta-pill">Top: {topCategory.category}</span>
+            )}
           </div>
           {categoriesList.length > 0 ? (
-            categoriesList.map((d, idx) => (
-              <div className="analytics-category" key={d.category}>
-                <div>
-                  <span>{d.category}</span>
-                  <b>{money(d.amount, currency)}</b>
+            <div className="analytics-category-list">
+              {categoriesList.map((d, idx) => (
+                <div className="analytics-category" key={d.category}>
+                  <div className="analytics-category-head">
+                    <span className="analytics-category-name">
+                      <span className="analytics-cat-icon">{iconFor(d.category)}</span>
+                      <span>{d.category}</span>
+                    </span>
+                    <div className="analytics-category-values">
+                      <small className="tabular-nums">{d.percentage.toFixed(1)}%</small>
+                      <b className="tabular-nums">{money(d.amount, currency)}</b>
+                    </div>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${Math.min(d.percentage, 100)}%`,
+                        background: paletteColors[idx % paletteColors.length]
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${Math.min(d.percentage, 100)}%`,
-                      background: paletteColors[idx % paletteColors.length]
-                    }}
-                  />
-                </div>
-              </div>
-            ))
+              ))}
+            </div>
           ) : (
-            <div className="empty-state">Add expenses to see category insights.</div>
+            <EmptyStateCard
+              compact
+              title="No expenses in period"
+              description="Add expense transactions to inspect category spending shares."
+            />
           )}
         </div>
       </div>
 
-      <div className="panel recommendation">
+      <div className="panel recommendation glass-card">
         <div className="recommend-icon"><Sparkles size={20} /></div>
         <div>
           <strong>Period financial summary</strong>
-          <p>
+          <p className="tabular-nums">
             {income > 0
-              ? `Your savings rate for this period is ${savingsRate.toFixed(1)}% with ${money(netCashFlow, currency)} net cash flow.`
-              : "Add some transactions to unlock personalized insights."}
+              ? `Your savings rate for this period is ${savingsRate.toFixed(1)}% with ${money(netCashFlow, currency)} net cash flow${topCategory ? `, led by ${topCategory.category} (${topCategory.percentage.toFixed(1)}%)` : ""}.`
+              : "Add transactions to unlock personalized period insights and savings velocity analysis."}
           </p>
         </div>
       </div>

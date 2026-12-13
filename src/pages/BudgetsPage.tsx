@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { Modal, PageHeading } from "../components/CyberUI";
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { EmptyStateCard, Modal, PageHeading } from "../components/CyberUI";
 import { extractApiError } from "../services/apiClient";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
@@ -29,7 +29,9 @@ export function BudgetsPage() {
 
   const total = budgets.reduce((s, b) => s + b.monthlyLimit, 0);
   const spent = budgets.reduce((s, b) => s + b.spent, 0);
-  const utilizationPct = total > 0 ? Math.min(Math.round((spent / total) * 100), 100) : 0;
+  const remainingTotal = total - spent;
+  const rawPct = total > 0 ? Math.round((spent / total) * 100) : 0;
+  const utilizationPct = total > 0 ? Math.min(rawPct, 100) : 0;
 
   function openCreate() {
     setEditing(null);
@@ -90,7 +92,7 @@ export function BudgetsPage() {
     year: "numeric"
   });
 
-  const ringRadius = 30;
+  const ringRadius = 31;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashOffset = ringCircumference * (1 - utilizationPct / 100);
 
@@ -109,34 +111,37 @@ export function BudgetsPage() {
       {error && <div className="status-banner error">{error}</div>}
 
       <div className="panel budget-overview">
-        <div>
-          <span>Total monthly budget</span>
-          <strong>{money(total, currency)}</strong>
+        <div className="budget-overview-metric">
+          <span>Total monthly limit</span>
+          <strong className="tabular-nums">{money(total, currency)}</strong>
+          <small>{budgets.length} active category cap{budgets.length === 1 ? "" : "s"}</small>
         </div>
-        <div>
-          <span>Amount spent</span>
-          <strong>{money(spent, currency)}</strong>
+        <div className="budget-overview-metric">
+          <span>Actual spent</span>
+          <strong className="tabular-nums">{money(spent, currency)}</strong>
+          <small>Expense outflow only</small>
         </div>
-        <div>
+        <div className="budget-overview-metric">
           <span>Remaining headroom</span>
-          <strong className={total - spent >= 0 ? "green-text" : "red-text"}>
-            {money(total - spent, currency)}
+          <strong className={`tabular-nums ${remainingTotal >= 0 ? "green-text" : "red-text"}`}>
+            {money(remainingTotal, currency)}
           </strong>
+          <small>{remainingTotal >= 0 ? "Available in cycle" : "Over allocated limit"}</small>
         </div>
         <div className="budget-overview-progress">
           <div className="budget-ring-wrap">
-            <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true">
+            <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
               <circle
-                cx="37"
-                cy="37"
+                cx="38"
+                cy="38"
                 r={ringRadius}
                 stroke={activeTheme.tokens["--ring-track"]}
                 strokeWidth="7"
                 fill="none"
               />
               <circle
-                cx="37"
-                cy="37"
+                cx="38"
+                cy="38"
                 r={ringRadius}
                 stroke={spent > total && total > 0 ? activeTheme.tokens["--danger"] : activeTheme.tokens["--neon-blue"]}
                 strokeWidth="7"
@@ -144,14 +149,14 @@ export function BudgetsPage() {
                 fill="none"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringDashOffset}
-                transform="rotate(-90 37 37)"
+                transform="rotate(-90 38 38)"
               />
             </svg>
-            <b>{total ? Math.round((spent / total) * 100) : 0}%</b>
+            <b className="tabular-nums">{rawPct}%</b>
           </div>
           <div>
-            <small>{total ? Math.round((spent / total) * 100) : 0}% monthly utilization</small>
-            <div className="progress-track">
+            <small>{rawPct}% monthly utilization</small>
+            <div className="progress-track large">
               <div
                 className="progress-fill"
                 style={{
@@ -170,14 +175,22 @@ export function BudgetsPage() {
           <p>{monthLabel}</p>
         </div>
         <div className="toolbar-right">
-          <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
+          <select
+            aria-label="Select month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(Number(e.target.value))}
+          >
             {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
               <option key={m} value={m}>
                 {new Date(2026, m - 1, 1).toLocaleDateString("en-IN", { month: "short" })}
               </option>
             ))}
           </select>
-          <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+          <select
+            aria-label="Select year"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+          >
             {[selectedYear - 1, selectedYear, selectedYear + 1].map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
@@ -191,42 +204,51 @@ export function BudgetsPage() {
             const pct = b.percentageUsed ?? (b.monthlyLimit ? (b.spent / b.monthlyLimit) * 100 : 0);
             const remaining = b.remaining ?? b.monthlyLimit - b.spent;
             const isOver = b.overBudget ?? b.spent > b.monthlyLimit;
+            const isNear = !isOver && pct >= 85;
+
             return (
               <div className={`panel budget-card ${isOver ? "is-over" : ""}`} key={b.id}>
                 <div className="budget-card-top">
                   <div className="budget-card-icon">{iconFor(b.category)}</div>
-                  <span className={`budget-status ${isOver ? "over" : ""}`}>
-                    {isOver ? "Over budget" : "On track"}
+                  <span className={`budget-status ${isOver ? "over" : isNear ? "near" : ""}`}>
+                    {isOver ? "Over budget" : isNear ? "Near limit" : "On track"}
                   </span>
-                  <button className="dots-button" title="Edit budget" onClick={() => openEdit(b)}>
-                    <Pencil size={15} />
-                  </button>
-                  <button
-                    className="dots-button"
-                    title="Delete budget"
-                    disabled={deletingId === b.id}
-                    onClick={() => handleDelete(b.id)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  <div className="card-icon-actions">
+                    <button type="button" className="dots-button" title="Edit budget" onClick={() => openEdit(b)}>
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="dots-button"
+                      title="Delete budget"
+                      disabled={deletingId === b.id}
+                      onClick={() => handleDelete(b.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
                 <h3>{b.category}</h3>
                 <div className="budget-numbers">
-                  <strong>{money(b.spent, currency)}</strong>
-                  <span>of {money(b.monthlyLimit, currency)}</span>
+                  <strong className="tabular-nums">{money(b.spent, currency)}</strong>
+                  <span className="tabular-nums">of {money(b.monthlyLimit, currency)}</span>
                 </div>
                 <div className="progress-track large">
                   <div
                     className="progress-fill"
                     style={{
                       width: `${Math.min(pct, 100)}%`,
-                      background: isOver ? activeTheme.tokens["--danger"] : activeTheme.tokens["--neon-blue"]
+                      background: isOver
+                        ? activeTheme.tokens["--danger"]
+                        : isNear
+                          ? activeTheme.tokens["--warning"]
+                          : activeTheme.tokens["--neon-blue"]
                     }}
                   />
                 </div>
                 <div className="budget-card-foot">
-                  <span>{Math.round(pct)}% used</span>
-                  <b className={remaining < 0 ? "red-text" : ""}>
+                  <span className="tabular-nums">{Math.round(pct)}% utilized</span>
+                  <b className={`tabular-nums ${remaining < 0 ? "red-text" : ""}`}>
                     {remaining < 0
                       ? `${money(Math.abs(remaining), currency)} over`
                       : `${money(remaining, currency)} left`}
@@ -238,16 +260,23 @@ export function BudgetsPage() {
         </div>
       ) : (
         <div className="panel">
-          <div className="empty-state">
-            No budgets created for {monthLabel}. Create a monthly category limit to start tracking.
-          </div>
+          <EmptyStateCard
+            icon={<Wallet size={20} />}
+            title={`No budgets for ${monthLabel}`}
+            description="Create a monthly category spending cap to monitor expenses against limits in real time."
+            action={
+              <button className="button button-primary small-button" onClick={openCreate}>
+                <Plus size={14} /> Create first budget
+              </button>
+            }
+          />
         </div>
       )}
 
       {show && (
         <Modal
           title={editing ? "Edit budget" : "Create budget"}
-          subtitle="Set your monthly expense envelope ceiling."
+          subtitle={`Set monthly expense envelope ceiling for ${monthLabel}.`}
           onClose={() => setShow(false)}
         >
           {formError && <div className="status-banner error">{formError}</div>}
