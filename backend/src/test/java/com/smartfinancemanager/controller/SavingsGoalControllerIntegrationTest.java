@@ -64,23 +64,17 @@ class SavingsGoalControllerIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private IntegrationTestCleaner integrationTestCleaner;
+
     @BeforeEach
     void setUp() {
-        cleanDatabase();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @AfterEach
     void tearDown() {
-        cleanDatabase();
-    }
-
-    private void cleanDatabase() {
-        goalContributionRepository.deleteAll();
-        savingsGoalRepository.deleteAll();
-        budgetRepository.deleteAll();
-        transactionRepository.deleteAll();
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @Test

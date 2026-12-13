@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   ArrowDownLeft,
@@ -39,6 +39,7 @@ export function TransactionsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get("search") || "");
   const [typeFilter, setTypeFilter] = useState<"ALL" | TransactionType>("ALL");
   const [showFilters, setShowFilters] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -55,15 +56,31 @@ export function TransactionsPage() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<CategorizeResponse | null>(null);
+  const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadTransactions = useCallback(async () => {
+    if (startDateFilter && endDateFilter && startDateFilter > endDateFilter) {
+      setError("Start date cannot be after end date.");
+      setLoading(false);
+      return;
+    }
+
+    const reqId = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const queryParams = {
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         type: typeFilter === "ALL" ? undefined : typeFilter,
         category: categoryFilter || undefined,
         startDate: startDateFilter || undefined,
@@ -79,14 +96,18 @@ export function TransactionsPage() {
         }),
         transactionApi.summary(queryParams)
       ]);
+      if (reqId !== requestSeqRef.current) return;
       setPagedData(pageResp);
       setSummary(sumResp);
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setError(extractApiError(err, "Failed to load transactions."));
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [search, typeFilter, categoryFilter, startDateFilter, endDateFilter, page]);
+  }, [debouncedSearch, typeFilter, categoryFilter, startDateFilter, endDateFilter, page]);
 
   useEffect(() => {
     void loadTransactions();
@@ -175,12 +196,16 @@ export function TransactionsPage() {
   }
 
   async function handleDelete(id: number) {
+    if (deletingId === id) return;
     setError(null);
+    setDeletingId(id);
     try {
       await deleteTransaction(id);
       await loadTransactions();
     } catch (err) {
       setError(extractApiError(err, "Failed to delete transaction."));
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -357,7 +382,13 @@ export function TransactionsPage() {
                   <td>
                     <div className="table-actions">
                       <button onClick={() => openEdit(t)} title="Edit"><Pencil size={15} /></button>
-                      <button onClick={() => handleDelete(t.id)} title="Delete"><Trash2 size={15} /></button>
+                      <button
+                        disabled={deletingId === t.id}
+                        onClick={() => handleDelete(t.id)}
+                        title="Delete"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -384,7 +415,9 @@ export function TransactionsPage() {
                 </b>
                 <div className="table-actions">
                   <button onClick={() => openEdit(t)} title="Edit"><Pencil size={14} /></button>
-                  <button onClick={() => handleDelete(t.id)} title="Delete"><Trash2 size={14} /></button>
+                  <button disabled={deletingId === t.id} onClick={() => handleDelete(t.id)} title="Delete">
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
             </div>

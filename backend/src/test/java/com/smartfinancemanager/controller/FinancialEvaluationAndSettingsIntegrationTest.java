@@ -516,6 +516,36 @@ class FinancialEvaluationAndSettingsIntegrationTest {
         mockMvc.perform(get("/api/v1/notifications")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void concurrentFirstAccessToPreferencesAndBudgetSettings_isIdempotentAndSafe() throws Exception {
+        String token = registerAndGetToken("Concurrent User", "concurrent.settings@example.com");
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(4);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+
+        for (int i = 0; i < 4; i++) {
+            final boolean prefs = (i % 2 == 0);
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                start.await();
+                return mockMvc.perform(get(prefs ? "/api/v1/settings/preferences" : "/api/v1/settings/budget")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+            }));
+        }
+
+        ready.await();
+        start.countDown();
+        for (java.util.concurrent.Future<Integer> future : futures) {
+            assertThat(future.get()).isEqualTo(200);
+        }
+        pool.shutdownNow();
+    }
+
     private String registerAndGetToken(String name, String email) throws Exception {
         RegisterRequest register = new RegisterRequest(name, email, "StrongPass123!");
         MvcResult result = mockMvc.perform(post("/api/v1/auth/register")

@@ -60,16 +60,17 @@ class AuthControllerIntegrationTest {
     @Value("${app.jwt.secret}")
     private String jwtSecret;
 
+    @Autowired
+    private IntegrationTestCleaner integrationTestCleaner;
+
     @BeforeEach
     void setUp() {
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @AfterEach
     void tearDown() {
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @Test

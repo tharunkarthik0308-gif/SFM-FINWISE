@@ -11,7 +11,8 @@ export const money = (value: number, currency = "INR") => {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: code,
-    maximumFractionDigits: 0
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
   }).format(Number.isFinite(value) ? value : 0);
 };
 

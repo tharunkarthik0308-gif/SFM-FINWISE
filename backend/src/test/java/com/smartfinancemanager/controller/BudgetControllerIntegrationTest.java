@@ -56,20 +56,17 @@ class BudgetControllerIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private IntegrationTestCleaner integrationTestCleaner;
+
     @BeforeEach
     void setUp() {
-        budgetRepository.deleteAll();
-        transactionRepository.deleteAll();
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @AfterEach
     void tearDown() {
-        budgetRepository.deleteAll();
-        transactionRepository.deleteAll();
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @Test

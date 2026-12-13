@@ -51,18 +51,17 @@ class TransactionControllerIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private IntegrationTestCleaner integrationTestCleaner;
+
     @BeforeEach
     void setUp() {
-        transactionRepository.deleteAll();
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @AfterEach
     void tearDown() {
-        transactionRepository.deleteAll();
-        revokedTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        integrationTestCleaner.cleanAllTestTables();
     }
 
     @Test

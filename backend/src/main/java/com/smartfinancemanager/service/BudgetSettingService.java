@@ -4,7 +4,6 @@ import com.smartfinancemanager.dto.BudgetSettingRequest;
 import com.smartfinancemanager.dto.BudgetSettingResponse;
 import com.smartfinancemanager.dto.FinancialEvaluationResult;
 import com.smartfinancemanager.entity.BudgetSetting;
-import com.smartfinancemanager.entity.User;
 import com.smartfinancemanager.enums.PeriodType;
 import com.smartfinancemanager.enums.SavingsGoalType;
 import com.smartfinancemanager.exception.BadRequestException;
@@ -108,9 +107,12 @@ public class BudgetSettingService {
         Long userId = SecurityUtils.requireCurrentUserId();
         return budgetSettingRepository.findByUserId(userId)
                 .orElseGet(() -> {
-                    User user = userRepository.findById(userId)
-                            .orElseThrow(() -> new UnauthorizedException("Authenticated user not found"));
-                    return budgetSettingRepository.saveAndFlush(new BudgetSetting(user));
+                    if (!userRepository.existsById(userId)) {
+                        throw new UnauthorizedException("Authenticated user not found");
+                    }
+                    budgetSettingRepository.insertDefaultIfAbsent(userId);
+                    return budgetSettingRepository.findByUserId(userId)
+                            .orElseThrow(() -> new UnauthorizedException("Unable to initialize budget settings"));
                 });
     }
 

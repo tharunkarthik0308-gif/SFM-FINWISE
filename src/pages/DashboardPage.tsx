@@ -463,7 +463,18 @@ export function DashboardPage() {
             </Link>
           </div>
 
-          <div className="goal-spotlight-card" onClick={() => navigate("/goals")} role="button" tabIndex={0}>
+          <div
+            className="goal-spotlight-card"
+            onClick={() => navigate("/goals")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                navigate("/goals");
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
             <div className="goal-spotlight-rings" aria-hidden="true">
               <span />
               <span />

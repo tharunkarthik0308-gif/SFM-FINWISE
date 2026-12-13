@@ -91,16 +91,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setAppliedThemeId(readStoredTheme(user.id));
   }, [isAuthenticated, user?.id]);
 
-  // Synchronize applied theme from authenticated user's persisted PostgreSQL preferences
+  // Synchronize applied theme when authenticated user's persisted appearance changes
+  const serverAppearance = preferences?.appearance;
   useEffect(() => {
-    if (!isAuthenticated || !preferences) return;
-    const serverTheme = isThemeId(preferences.appearance)
-      ? resolveThemeId(preferences.appearance)
+    if (!isAuthenticated || serverAppearance == null) return;
+    const serverTheme = isThemeId(serverAppearance)
+      ? resolveThemeId(serverAppearance)
       : DEFAULT_THEME_ID;
-    setAppliedThemeId(serverTheme);
-    setPreviewThemeId(null);
+    setAppliedThemeId((prev) => {
+      if (prev !== serverTheme) {
+        setPreviewThemeId(null);
+      }
+      return serverTheme;
+    });
     writeStoredTheme(user?.id, serverTheme);
-  }, [isAuthenticated, preferences, user?.id]);
+  }, [isAuthenticated, serverAppearance, user?.id]);
 
   const activeThemeId = previewThemeId ?? appliedThemeId;
   const activeTheme = useMemo(() => getThemeDefinition(activeThemeId), [activeThemeId]);

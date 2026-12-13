@@ -33,12 +33,19 @@ export function AnalyticsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (periodMode === "custom" && startDate && endDate && startDate > endDate) {
+      setError("Start date cannot be after end date.");
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     setLoading(true);
     setError(null);
 
-    const month = now.getMonth() + 1;
-    const year = now.getFullYear();
+    const today = new Date();
+    const month = today.getMonth() + 1;
+    const year = today.getFullYear();
 
     const filterParams =
       periodMode === "custom"

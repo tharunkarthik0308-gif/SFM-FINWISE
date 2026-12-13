@@ -210,9 +210,10 @@ public class AnalyticsService {
                 null, null, null, bounds.prevStart(), bounds.prevEnd()
         );
 
+        Integer trendYear = year != null ? year : (month != null ? bounds.start().getYear() : null);
         List<MonthlyTrendItem> monthlyTrends = (startDate != null || endDate != null)
                 ? getMonthlyTrends(null, months, bounds.start(), bounds.end())
-                : getMonthlyTrends(year, months, null, null);
+                : getMonthlyTrends(trendYear, months, null, null);
 
         return new CashFlowAnalyticsResponse(
                 bounds.start(),

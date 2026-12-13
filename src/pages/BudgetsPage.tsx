@@ -19,6 +19,7 @@ export function BudgetsPage() {
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [limit, setLimit] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -72,11 +73,15 @@ export function BudgetsPage() {
   }
 
   async function handleDelete(id: number) {
+    if (deletingId === id) return;
     setError(null);
+    setDeletingId(id);
     try {
       await deleteBudget(id);
     } catch (err) {
       setError(extractApiError(err, "Failed to delete budget."));
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -196,7 +201,12 @@ export function BudgetsPage() {
                   <button className="dots-button" title="Edit budget" onClick={() => openEdit(b)}>
                     <Pencil size={15} />
                   </button>
-                  <button className="dots-button" title="Delete budget" onClick={() => handleDelete(b.id)}>
+                  <button
+                    className="dots-button"
+                    title="Delete budget"
+                    disabled={deletingId === b.id}
+                    onClick={() => handleDelete(b.id)}
+                  >
                     <Trash2 size={15} />
                   </button>
                 </div>

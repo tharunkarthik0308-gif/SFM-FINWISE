@@ -22,7 +22,7 @@ class SmartFinanceManagerApplicationTests {
         mockMvc.perform(get("/api/v1/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.database").value("smart_finance_manager"))
+                .andExpect(jsonPath("$.database").value("PostgreSQL"))
                 .andExpect(jsonPath("$.dbCheck").value("OK"));
     }
 }

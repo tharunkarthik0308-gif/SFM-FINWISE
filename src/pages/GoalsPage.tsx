@@ -15,6 +15,7 @@ export function GoalsPage() {
     deleteGoal,
     fetchContributions,
     addContribution,
+    updateContribution,
     deleteContribution,
     currency
   } = useFinance();
@@ -27,18 +28,24 @@ export function GoalsPage() {
   const [date, setDate] = useState("2027-06-30");
   const [goalStatus, setGoalStatus] = useState<GoalStatus>("ACTIVE");
 
-  const [contributeGoal, setContributeGoal] = useState<GoalItem | null>(null);
+  const [contributeGoalId, setContributeGoalId] = useState<number | null>(null);
+  const [editingContribution, setEditingContribution] = useState<GoalContribution | null>(null);
   const [amount, setAmount] = useState("");
   const [contribDate, setContribDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [contribDesc, setContribDesc] = useState("");
 
-  const [historyGoal, setHistoryGoal] = useState<GoalItem | null>(null);
+  const [historyGoalId, setHistoryGoalId] = useState<number | null>(null);
   const [contributions, setContributions] = useState<GoalContribution[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [deletingGoalId, setDeletingGoalId] = useState<number | null>(null);
+  const [deletingContributionId, setDeletingContributionId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  const contributeGoal = goals.find((g) => g.id === contributeGoalId) ?? null;
+  const historyGoal = goals.find((g) => g.id === historyGoalId) ?? null;
 
   const totalTarget = goals.reduce((s, g) => s + g.targetAmount, 0);
   const totalSaved = goals.reduce((s, g) => s + g.savedAmount, 0);
@@ -62,6 +69,24 @@ export function GoalsPage() {
     setGoalStatus(g.status || "ACTIVE");
     setModalError(null);
     setShowGoalModal(true);
+  }
+
+  function openAddContribution(g: GoalItem) {
+    setEditingContribution(null);
+    setContributeGoalId(g.id);
+    setAmount("");
+    setContribDate(new Date().toISOString().slice(0, 10));
+    setContribDesc("");
+    setModalError(null);
+  }
+
+  function openEditContribution(goalId: number, c: GoalContribution) {
+    setEditingContribution(c);
+    setContributeGoalId(goalId);
+    setAmount(String(c.amount));
+    setContribDate(c.contributionDate || new Date().toISOString().slice(0, 10));
+    setContribDesc(c.description || "");
+    setModalError(null);
   }
 
   async function handleGoalSubmit(e: FormEvent) {
@@ -89,11 +114,15 @@ export function GoalsPage() {
   }
 
   async function handleDeleteGoal(id: number) {
+    if (deletingGoalId === id) return;
     setError(null);
+    setDeletingGoalId(id);
     try {
       await deleteGoal(id);
     } catch (err) {
       setError(extractApiError(err, "Failed to delete goal."));
+    } finally {
+      setDeletingGoalId(null);
     }
   }
 
@@ -103,21 +132,31 @@ export function GoalsPage() {
     setModalError(null);
     setSubmitting(true);
     try {
-      await addContribution(contributeGoal.id, {
+      const payload = {
         amount: Number(amount),
         contributionDate: contribDate || undefined,
         description: contribDesc.trim() || undefined
-      });
-      setContributeGoal(null);
+      };
+      if (editingContribution) {
+        await updateContribution(contributeGoal.id, editingContribution.id, payload);
+        if (historyGoalId === contributeGoal.id) {
+          const refreshed = await fetchContributions(contributeGoal.id);
+          setContributions(refreshed);
+        }
+      } else {
+        await addContribution(contributeGoal.id, payload);
+      }
+      setContributeGoalId(null);
+      setEditingContribution(null);
     } catch (err) {
-      setModalError(extractApiError(err, "Failed to add contribution."));
+      setModalError(extractApiError(err, "Failed to save contribution."));
     } finally {
       setSubmitting(false);
     }
   }
 
   async function openHistory(g: GoalItem) {
-    setHistoryGoal(g);
+    setHistoryGoalId(g.id);
     setHistoryLoading(true);
     setModalError(null);
     try {
@@ -131,13 +170,17 @@ export function GoalsPage() {
   }
 
   async function handleDeleteContribution(goalId: number, contributionId: number) {
+    if (deletingContributionId === contributionId) return;
     setModalError(null);
+    setDeletingContributionId(contributionId);
     try {
       await deleteContribution(goalId, contributionId);
       const updated = await fetchContributions(goalId);
       setContributions(updated);
     } catch (err) {
       setModalError(extractApiError(err, "Failed to remove contribution."));
+    } finally {
+      setDeletingContributionId(null);
     }
   }
 
@@ -204,7 +247,12 @@ export function GoalsPage() {
                     <button className="dots-button" title="Edit goal" onClick={() => openEditGoal(g)}>
                       <Pencil size={14} />
                     </button>
-                    <button className="dots-button" title="Delete goal" onClick={() => handleDeleteGoal(g.id)}>
+                    <button
+                      className="dots-button"
+                      title="Delete goal"
+                      disabled={deletingGoalId === g.id}
+                      onClick={() => handleDeleteGoal(g.id)}
+                    >
                       <Trash2 size={14} />
                     </button>
                   </div>
@@ -227,13 +275,7 @@ export function GoalsPage() {
                     <button
                       className="button button-soft"
                       disabled={isCancelled}
-                      onClick={() => {
-                        setContributeGoal(g);
-                        setAmount("");
-                        setContribDate(new Date().toISOString().slice(0, 10));
-                        setContribDesc("");
-                        setModalError(null);
-                      }}
+                      onClick={() => openAddContribution(g)}
                     >
                       + Add money
                     </button>
@@ -306,9 +348,16 @@ export function GoalsPage() {
 
       {contributeGoal && (
         <Modal
-          title={`Add to ${contributeGoal.goalName}`}
+          title={
+            editingContribution
+              ? `Edit contribution · ${contributeGoal.goalName}`
+              : `Add to ${contributeGoal.goalName}`
+          }
           subtitle="Contribution updates goal completion status automatically."
-          onClose={() => setContributeGoal(null)}
+          onClose={() => {
+            setContributeGoalId(null);
+            setEditingContribution(null);
+          }}
         >
           {modalError && <div className="status-banner error">{modalError}</div>}
           <form className="form-grid" onSubmit={handleContributionSubmit}>
@@ -337,22 +386,29 @@ export function GoalsPage() {
               />
             </label>
             <div className="modal-actions full-field">
-              <button type="button" className="button button-ghost" onClick={() => setContributeGoal(null)}>
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => {
+                  setContributeGoalId(null);
+                  setEditingContribution(null);
+                }}
+              >
                 Cancel
               </button>
               <button className="button button-primary" disabled={submitting} type="submit">
-                {submitting ? "Saving..." : "Add contribution"}
+                {submitting ? "Saving..." : editingContribution ? "Save changes" : "Add contribution"}
               </button>
             </div>
           </form>
         </Modal>
       )}
 
-      {historyGoal && (
+      {historyGoal && !contributeGoal && (
         <Modal
           title={`Contributions · ${historyGoal.goalName}`}
-          subtitle="Verified contribution ledger entries."
-          onClose={() => setHistoryGoal(null)}
+          subtitle={`${money(historyGoal.savedAmount, currency)} saved of ${money(historyGoal.targetAmount, currency)} (${historyGoal.status || "ACTIVE"})`}
+          onClose={() => setHistoryGoalId(null)}
         >
           {modalError && <div className="status-banner error">{modalError}</div>}
           {historyLoading ? (
@@ -369,13 +425,22 @@ export function GoalsPage() {
                   </div>
                   <div className="transaction-amount amount-income">+{money(c.amount, currency)}</div>
                   {historyGoal.status !== "CANCELLED" && (
-                    <button
-                      className="row-delete"
-                      title="Delete contribution"
-                      onClick={() => handleDeleteContribution(historyGoal.id, c.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    <div className="table-actions">
+                      <button
+                        title="Edit contribution"
+                        onClick={() => openEditContribution(historyGoal.id, c)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        className="row-delete"
+                        title="Delete contribution"
+                        disabled={deletingContributionId === c.id}
+                        onClick={() => handleDeleteContribution(historyGoal.id, c.id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}

@@ -21,23 +21,33 @@ export function NotificationsPage() {
   const { notifications, unreadCount, currency, markNotificationRead, markAllNotificationsRead } = useFinance();
   const { activeTheme } = useTheme();
   const [filter, setFilter] = useState<"ALL" | "UNREAD">("ALL");
+  const [markingId, setMarkingId] = useState<number | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleMarkRead(id: number) {
+    if (markingId === id) return;
     setError(null);
+    setMarkingId(id);
     try {
       await markNotificationRead(id);
     } catch (err) {
       setError(extractApiError(err, "Failed to mark notification as read."));
+    } finally {
+      setMarkingId(null);
     }
   }
 
   async function handleMarkAll() {
+    if (markingAll) return;
     setError(null);
+    setMarkingAll(true);
     try {
       await markAllNotificationsRead();
     } catch (err) {
       setError(extractApiError(err, "Failed to mark all notifications as read."));
+    } finally {
+      setMarkingAll(false);
     }
   }
 
@@ -70,10 +80,10 @@ export function NotificationsPage() {
             </div>
             <button
               className="button button-ghost"
-              disabled={unreadCount === 0}
+              disabled={unreadCount === 0 || markingAll}
               onClick={handleMarkAll}
             >
-              <Check size={16} /> Mark all as read
+              <Check size={16} /> {markingAll ? "Updating..." : "Mark all as read"}
             </button>
           </div>
         }
@@ -110,8 +120,12 @@ export function NotificationsPage() {
                   </div>
                 </div>
                 {!n.read && (
-                  <button className="mark-read" onClick={() => handleMarkRead(n.id)}>
-                    Mark read
+                  <button
+                    className="mark-read"
+                    disabled={markingId === n.id || markingAll}
+                    onClick={() => handleMarkRead(n.id)}
+                  >
+                    {markingId === n.id ? "..." : "Mark read"}
                   </button>
                 )}
               </div>

@@ -19,7 +19,7 @@ export function SettingsPage() {
     resetBudgetSettings,
     currency: activeCurrency
   } = useFinance();
-  const { activeTheme } = useTheme();
+  const { activeTheme, appliedThemeId } = useTheme();
 
   const [currency, setCurrency] = useState(preferences?.currency || "INR");
   const [alerts, setAlerts] = useState(preferences?.notificationsEnabled ?? true);
@@ -72,7 +72,7 @@ export function SettingsPage() {
       await savePreferences({
         currency: nextCurrency,
         notificationsEnabled: nextAlerts,
-        appearance: activeTheme.id
+        appearance: appliedThemeId
       });
       setFeedback({ type: "success", text: "Preferences saved." });
     } catch (err) {

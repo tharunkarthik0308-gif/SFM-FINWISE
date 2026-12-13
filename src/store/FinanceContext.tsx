@@ -148,30 +148,53 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     void refreshAll();
   }, [isAuthenticated, refreshAll]);
 
+  const refreshBudgetSettings = useCallback(async () => {
+    const bSettings = await settingsApi.getBudgetSettings();
+    setBudgetSettings(bSettings);
+  }, []);
+
   const addTransaction = useCallback(
     async (item: TransactionRequest) => {
       const created = await transactionApi.create(item);
-      await Promise.all([refreshDashboard(), refreshBudgets(), refreshNotifications()]);
+      const now = new Date();
+      await Promise.all([
+        refreshDashboard(),
+        refreshBudgets(now.getMonth() + 1, now.getFullYear()),
+        refreshNotifications(),
+        refreshBudgetSettings()
+      ]);
       return created;
     },
-    [refreshDashboard, refreshBudgets, refreshNotifications]
+    [refreshBudgetSettings, refreshBudgets, refreshDashboard, refreshNotifications]
   );
 
   const updateTransaction = useCallback(
     async (id: number, item: TransactionRequest) => {
       const updated = await transactionApi.update(id, item);
-      await Promise.all([refreshDashboard(), refreshBudgets(), refreshNotifications()]);
+      const now = new Date();
+      await Promise.all([
+        refreshDashboard(),
+        refreshBudgets(now.getMonth() + 1, now.getFullYear()),
+        refreshNotifications(),
+        refreshBudgetSettings()
+      ]);
       return updated;
     },
-    [refreshDashboard, refreshBudgets, refreshNotifications]
+    [refreshBudgetSettings, refreshBudgets, refreshDashboard, refreshNotifications]
   );
 
   const deleteTransaction = useCallback(
     async (id: number) => {
       await transactionApi.remove(id);
-      await Promise.all([refreshDashboard(), refreshBudgets(), refreshNotifications()]);
+      const now = new Date();
+      await Promise.all([
+        refreshDashboard(),
+        refreshBudgets(now.getMonth() + 1, now.getFullYear()),
+        refreshNotifications(),
+        refreshBudgetSettings()
+      ]);
     },
-    [refreshDashboard, refreshBudgets, refreshNotifications]
+    [refreshBudgetSettings, refreshBudgets, refreshDashboard, refreshNotifications]
   );
 
   const addBudget = useCallback(

@@ -2,7 +2,6 @@ package com.smartfinancemanager.service;
 
 import com.smartfinancemanager.dto.UserPreferenceRequest;
 import com.smartfinancemanager.dto.UserPreferenceResponse;
-import com.smartfinancemanager.entity.User;
 import com.smartfinancemanager.entity.UserPreference;
 import com.smartfinancemanager.exception.UnauthorizedException;
 import com.smartfinancemanager.repository.UserPreferenceRepository;
@@ -49,9 +48,12 @@ public class UserPreferenceService {
         Long userId = SecurityUtils.requireCurrentUserId();
         return userPreferenceRepository.findByUserId(userId)
                 .orElseGet(() -> {
-                    User user = userRepository.findById(userId)
-                            .orElseThrow(() -> new UnauthorizedException("Authenticated user not found"));
-                    return userPreferenceRepository.saveAndFlush(new UserPreference(user));
+                    if (!userRepository.existsById(userId)) {
+                        throw new UnauthorizedException("Authenticated user not found");
+                    }
+                    userPreferenceRepository.insertDefaultIfAbsent(userId);
+                    return userPreferenceRepository.findByUserId(userId)
+                            .orElseThrow(() -> new UnauthorizedException("Unable to initialize user preferences"));
                 });
     }
 }

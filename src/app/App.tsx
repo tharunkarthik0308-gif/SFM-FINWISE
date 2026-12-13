@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -17,18 +17,19 @@ import {
   Wallet
 } from "lucide-react";
 import { CyberBrand } from "../components/CyberUI";
-import { AnalyticsPage } from "../pages/AnalyticsPage";
-import { AuthPage } from "../pages/AuthPage";
-import { BudgetsPage } from "../pages/BudgetsPage";
-import { DashboardPage } from "../pages/DashboardPage";
-import { GoalsPage } from "../pages/GoalsPage";
-import { NotificationsPage } from "../pages/NotificationsPage";
-import { SettingsPage } from "../pages/SettingsPage";
-import { TransactionsPage } from "../pages/TransactionsPage";
 import { useAuth } from "../store/AuthContext";
 import { useFinance } from "../store/FinanceContext";
 import { useTheme } from "../store/ThemeContext";
 import { getInitials } from "../utils/format";
+
+const AuthPage = lazy(() => import("../pages/AuthPage").then((m) => ({ default: m.AuthPage })));
+const DashboardPage = lazy(() => import("../pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const TransactionsPage = lazy(() => import("../pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage })));
+const BudgetsPage = lazy(() => import("../pages/BudgetsPage").then((m) => ({ default: m.BudgetsPage })));
+const GoalsPage = lazy(() => import("../pages/GoalsPage").then((m) => ({ default: m.GoalsPage })));
+const AnalyticsPage = lazy(() => import("../pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const NotificationsPage = lazy(() => import("../pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
+const SettingsPage = lazy(() => import("../pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
@@ -37,6 +38,14 @@ const navItems = [
   { label: "Savings goals", path: "/goals", icon: Target },
   { label: "Analytics", path: "/analytics", icon: Activity }
 ];
+
+function RouteFallback() {
+  return (
+    <div className="panel">
+      <div className="empty-state">Loading module...</div>
+    </div>
+  );
+}
 
 function App() {
   const { isAuthenticated, loading } = useAuth();
@@ -52,20 +61,22 @@ function App() {
   }
 
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="login" />}
-      />
-      <Route
-        path="/register"
-        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="register" />}
-      />
-      <Route
-        path="/*"
-        element={isAuthenticated ? <ProtectedShell /> : <Navigate to="/login" replace />}
-      />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route
+          path="/login"
+          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="login" />}
+        />
+        <Route
+          path="/register"
+          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <AuthPage mode="register" />}
+        />
+        <Route
+          path="/*"
+          element={isAuthenticated ? <ProtectedShell /> : <Navigate to="/login" replace />}
+        />
+      </Routes>
+    </Suspense>
   );
 }
 
@@ -76,12 +87,24 @@ function ProtectedShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [topSearch, setTopSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
   }, [location.pathname]);
+
+  useEffect(() => {
+    function handleShortcut(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const title =
     navItems.find((n) => n.path === location.pathname)?.label ||
@@ -188,9 +211,11 @@ function ProtectedShell() {
             <div className="search-box">
               <Search size={16} />
               <input
+                ref={searchInputRef}
                 value={topSearch}
                 onChange={(e) => setTopSearch(e.target.value)}
                 placeholder="Search anything..."
+                aria-label="Search transactions"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     const query = topSearch.trim();
@@ -252,17 +277,19 @@ function ProtectedShell() {
 
           {error && <div className="status-banner error">{error}</div>}
 
-          <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/transactions" element={<TransactionsPage />} />
-            <Route path="/budgets" element={<BudgetsPage />} />
-            <Route path="/goals" element={<GoalsPage />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/notifications" element={<NotificationsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/transactions" element={<TransactionsPage />} />
+              <Route path="/budgets" element={<BudgetsPage />} />
+              <Route path="/goals" element={<GoalsPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </Suspense>
         </div>
       </main>
     </div>

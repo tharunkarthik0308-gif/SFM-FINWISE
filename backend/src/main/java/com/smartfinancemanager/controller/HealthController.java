@@ -1,5 +1,7 @@
 package com.smartfinancemanager.controller;
 
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,13 +23,30 @@ public class HealthController {
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> health() {
-        Integer result = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
-        String dbProduct = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
-        return ResponseEntity.ok(Map.of(
-                "status", "UP",
-                "database", dbProduct != null ? dbProduct : "unknown",
-                "dbCheck", result != null && result == 1 ? "OK" : "FAILED",
-                "timestamp", Instant.now()
-        ));
+        try {
+            Integer result = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
+            boolean healthy = result != null && result == 1;
+            if (!healthy) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                        "status", "DOWN",
+                        "database", "PostgreSQL",
+                        "dbCheck", "FAILED",
+                        "timestamp", Instant.now()
+                ));
+            }
+            return ResponseEntity.ok(Map.of(
+                    "status", "UP",
+                    "database", "PostgreSQL",
+                    "dbCheck", "OK",
+                    "timestamp", Instant.now()
+            ));
+        } catch (DataAccessException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                    "status", "DOWN",
+                    "database", "PostgreSQL",
+                    "dbCheck", "FAILED",
+                    "timestamp", Instant.now()
+            ));
+        }
     }
 }
